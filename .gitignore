@@ -1,0 +1,20 @@
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+.vscode/
+firmware/**/include/secrets.h
+
+# Infraestrutura
+infraestrutura/.env
+infraestrutura/mosquitto/data/
+infraestrutura/mosquitto/log/
+infraestrutura/mosquitto/certs/
+infraestrutura/mosquitto/config/passwd
+infraestrutura/influxdb/data/
+infraestrutura/grafana/data/
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log

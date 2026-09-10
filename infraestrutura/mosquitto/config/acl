@@ -1,0 +1,7 @@
+# ESP32: só publica nos tópicos do projeto
+user esp32
+topic write microclima/irrigacao/#
+
+# Telegraf: só lê
+user telegraf
+topic read microclima/irrigacao/#
