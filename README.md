@@ -23,6 +23,8 @@ Sensores de umidade (4) + boia
 | [`docs/handoff.md`](docs/handoff.md) | Especificação original do projeto (objetivo, escopo, critérios de aceite) |
 | [`docs/apresentacao`](docs/apresentacao) | Slides do pitch |
 | [`hardware`](hardware) | Lista de componentes, ligações e a cabeça modular do vaso |
+| [`firmware/aula05-mqtt-status`](firmware/aula05-mqtt-status) | Sketch da Aula 5: primeiro contato do ESP32 com MQTT, retained e Last Will |
+| [`evidencias`](evidencias) | Registro de testes, erros, soluções e capturas, ligado às Issues |
 
 **Status:** estrutura inicial. Lógica de controle coberta por 24 testes unitários, firmware compila para 1 e 4 canais, pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados. **Ainda não foi testado em hardware real** — siga a [ordem de implementação](#ordem-de-implementação) começando por um único canal.
 
@@ -125,6 +127,29 @@ Acesse `https://<GRAFANA_DOMINIO>` com o usuário do `.env`. O dashboard **Micro
 - **Testes unitários (no PC, sem hardware):** `cd firmware/esp32-irrigacao && pio test -e native`
 - **Pipeline de dados sem hardware:** `infraestrutura/scripts/simular-dispositivo.sh`
 - **Testes de bancada e o teste de 72 h:** roteiro com critérios de aprovação em [docs/testes.md](docs/testes.md), mapeado para cada critério de aceite do MVP.
+
+## 15. Como reproduzir o teste MQTT da Aula 5?
+
+Este teste isola a rede e o MQTT antes de acrescentar sensores. O ESP32 publica seu estado no broker público EMQX, e o MQTTX Web mostra as mensagens.
+
+1. Instale a biblioteca **PubSubClient**, de Nick O'Leary, na IDE Arduino.
+2. Na pasta [`firmware/aula05-mqtt-status/Aula05_IoT_01_MQTT_EMQX_Status`](firmware/aula05-mqtt-status/Aula05_IoT_01_MQTT_EMQX_Status), copie `secrets.example.h` para `secrets.h`.
+3. No `.ino`, escolha `WIFI_PESSOAL` ou `WIFI_ENTERPRISE` em `TIPO_REDE` e preencha só o bloco correspondente em `secrets.h`.
+4. Troque `EQUIPE` e `DISPOSITIVO` para não colidir com outras equipes no broker público.
+5. No MQTTX Web, conecte em `wss://broker.emqx.io:8084/mqtt` e assine `utfpr/iot/<EQUIPE>/<DISPOSITIVO>/status`.
+6. Grave o ESP32 e abra o Monitor Serial em 115200 bit/s.
+
+| Campo | Valor |
+|---|---|
+| Broker | `broker.emqx.io`, porta 1883 no ESP32 |
+| Tópico | `utfpr/iot/<EQUIPE>/<DISPOSITIVO>/status` |
+| Direção | ESP32 → broker |
+| Payload online | `{"estado":"online","origem":"esp32-01","numero":15,"tempo_ligado_s":84}` |
+| Last Will | `{"estado":"offline","origem":"esp32-01"}`, retido, QoS 0 |
+
+**Resultado esperado:** uma mensagem `online` a cada 5 s no MQTTX, com `numero` crescente. Ao cortar a alimentação do ESP32, o broker publica a mensagem `offline` depois do keep alive de 15 s.
+
+`secrets.h` está no `.gitignore`. Antes de cada commit, confira com `git status` que ele não aparece. Registre o resultado em [`evidencias`](evidencias) com o modelo de teste.
 
 ---
 
