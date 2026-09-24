@@ -3,7 +3,7 @@
 .pioenvs/
 .piolibdeps/
 .vscode/
-firmware/**/include/secrets.h
+firmware/**/secrets.h
 firmware/**/data/ca.pem
 
 # Segredos e dados gerados na VPS
