@@ -1,33 +1,9 @@
 # InfluxDB
 
-Configurado automaticamente no primeiro `docker compose up` a partir das variáveis do `.env`.
+O InfluxDB 2.7 é configurado inteiramente pelas variáveis `DOCKER_INFLUXDB_INIT_*` do `docker-compose.yml` (org, bucket, retenção e token vindos do `.env`). Os dados ficam no volume `influxdb_data`.
 
-- Bucket: `irrigacao`
-- Measurement: `irrigacao`
-- Tags: `canal` (vaso1..vaso4, reservatorio, autonomia, eventos, estado), `grandeza`, `vaso`, `tipo`, `estado`, `nivel`
-- Fields: `umidade`, `adc`, `volume_estimado_ml`, `dias_restantes`, `consumo_diario_ml`, `duracao_ms`, `volume_ml`, `uptime_s`, `wifi_rssi`, `fila_offline`
+- Bucket padrão: `microclima` (retenção `INFLUX_RETENCAO`, padrão 400 dias).
+- Medições e tags: ver [docs/arquitetura.md](../../docs/arquitetura.md#dados-na-nuvem).
+- Acesso administrativo: `ssh -L 8086:127.0.0.1:8086 usuario@vps` e abra `http://localhost:8086`.
 
-## Consulta de exemplo (Flux)
-
-Umidade dos quatro vasos:
-
-```flux
-from(bucket: "irrigacao")
-  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
-  |> filter(fn: (r) => r._measurement == "irrigacao" and r._field == "umidade")
-  |> filter(fn: (r) => r.grandeza == "umidade")
-```
-
-Acionamentos de bomba por vaso nas últimas 24 h:
-
-```flux
-from(bucket: "irrigacao")
-  |> range(start: -24h)
-  |> filter(fn: (r) => r._measurement == "irrigacao" and r.tipo == "rega" and r._field == "volume_ml")
-  |> group(columns: ["vaso"])
-  |> sum()
-```
-
-## Retenção
-
-O bucket padrão não expira. Para um projeto de longo prazo, ajuste a retenção na UI do InfluxDB (porta 8086, acessível apenas por túnel SSH) ou crie uma task de downsampling.
+As variáveis de inicialização só têm efeito na **primeira** subida (volume vazio). Para recomeçar do zero: `docker compose down && docker volume rm microclima_influxdb_data microclima_influxdb_config`.

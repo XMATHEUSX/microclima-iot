@@ -1,81 +1,64 @@
 # Calibração
 
-## 1. Sensores capacitivos de solo
+Sem calibração, a "umidade" é só uma escala arbitrária e a autonomia fica indisponível. Calibre **cada sensor e cada bomba individualmente** — há variação entre unidades do mesmo modelo.
 
-Os sensores capacitivos (tipo v1.2 / v2.0) entregam uma tensão analógica que **diminui** quando a umidade aumenta. O ESP32 lê no ADC de 12 bits (0 a 4095).
+## Sensor capacitivo de umidade
 
-### Procedimento
-
-1. Com o sensor limpo e seco, ao ar, anote a leitura: `adc_seco` (tipicamente 2800 a 3300).
-2. Com o sensor mergulhado em água até a linha marcada, anote: `adc_molhado` (tipicamente 1200 a 1600).
-3. Repita 5 vezes cada e use a média.
-4. Registre na tabela abaixo e nos parâmetros do vaso.
-
-A umidade é calculada por interpolação linear:
+O sensor entrega **tensão maior com solo seco** e menor com solo úmido. O firmware converte para 0–100 % entre dois pontos:
 
 ```text
-umidade_% = 100 × (adc_seco − adc) ÷ (adc_seco − adc_molhado)
+umidade (%) = 100 × (cal_seco_mv − leitura_mv) / (cal_seco_mv − cal_molhado_mv)     (limitada a 0–100)
 ```
 
-limitada a [0, 100].
+### Método rápido (ar / água)
 
-### Tabela de calibração
+1. Sensor limpo e seco, no ar. Na página, abra **Calibração** do vaso, espere a leitura estabilizar (~10 s) e clique **Usar leitura atual como seco**.
+2. Mergulhe o sensor em um copo de água **até a linha de limite** (nunca a parte eletrônica). Clique **Usar leitura atual como molhado**.
+3. **Salvar**.
 
-| Vaso | Sensor | adc_seco | adc_molhado | Data |
-|------|--------|----------|-------------|------|
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
+Resultado: 0 % = ar, 100 % = água. Os limites passam a ser relativos a essa faixa.
+
+### Método no substrato (recomendado para o MVP)
+
+Mais representativo, porque a faixa útil de um substrato fica bem longe dos extremos ar/água.
+
+1. Separe duas porções do substrato que será usado: uma seca ao ar por alguns dias e outra encharcada e escorrida por 30 min.
+2. Enterre o sensor até a linha de limite, compacte levemente, espere 1 min e use a leitura como **seco** e **molhado**, respectivamente.
+3. Registre as leituras em `docs/testes.md` (tabela de calibração) para o relatório.
 
 ### Cuidados
 
-- Nunca deixe a parte eletrônica do sensor molhar. Use a cabeça impressa para manter o sensor vertical e afastar a saída de água.
-- Cada sensor tem valores um pouco diferentes. Calibre um a um.
-- O substrato influencia: substrato com muita fibra de coco lê diferente de terra vegetal. Se possível, calibre com o substrato do vaso: seco ao forno vs. saturado.
-- Use uma média de várias leituras (o firmware faz 10 amostras) para reduzir ruído do ADC do ESP32.
+- A parte eletrônica e as bordas do sensor **não são à prova d'água**: proteja com verniz/esmalte ou com a [cabeça modular](../hardware/cabeca-modular.md).
+- Mantenha a mesma profundidade e o mesmo contato com o solo depois de calibrar — mudar isso altera a leitura.
+- Leituras abaixo de 150 mV ou acima de 3150 mV são tratadas como **falha** (fio solto ou curto) e o vaso não é regado.
+- Alguns sensores "v1.2" vêm com regulador/resistor incorretos e não funcionam em 3,3 V. Se a leitura não mudar entre ar e água, troque o sensor.
 
-## 2. Vazão das bombas
+## Vazão das bombas
 
-A estimativa de autonomia depende da vazão real de cada bomba em mL/s. Bombas submersas de 3 a 5 V variam muito entre unidades e com a altura da mangueira.
+A vazão depende da bomba, da altura até o vaso, do comprimento da mangueira e do nível de água. Calibre **com a instalação final**.
 
-### Procedimento
+1. Reservatório no nível normal, mangueira do vaso na posição final, **saída dentro de um copo medidor** (ou pese: 1 g ≈ 1 mL).
+2. Na página, em **Calibração** do vaso: duração do teste (ex.: `5000` ms) → **Ligar bomba**.
+3. Meça o volume, digite em **mL medidos no copo** → **Calcular vazão**.
+4. Repita **3 vezes**, faça a média e digite o valor final em **Vazão da bomba** → **Salvar**.
 
-1. Monte a bomba no reservatório e a mangueira na altura real do vaso.
-2. Coloque a saída em um copo medidor vazio.
-3. Pela página web, use **Calibrar bomba** para acionar por exatamente 10 s.
-4. Meça o volume coletado em mL.
-5. Repita 3 vezes e use a média.
-6. `vazao_ml_s = volume_ml ÷ 10`.
-7. Salve o valor nos parâmetros do vaso.
+A bomba não liga no teste se a boia estiver baixa ou se outra bomba estiver ligada. O teste respeita o `tempo_maximo_bomba_ms` do vaso.
 
-### Tabela de calibração
+Registre na tabela:
 
-| Vaso | Bomba | Volume em 10 s (mL) | Vazão (mL/s) | Data |
-|------|-------|---------------------|--------------|------|
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
+| Vaso | Teste 1 (mL) | Teste 2 (mL) | Teste 3 (mL) | Duração (s) | Vazão média (mL/s) |
+|---|---|---|---|---|---|
+| 1 | | | | 5 | |
+| 2 | | | | 5 | |
+| 3 | | | | 5 | |
+| 4 | | | | 5 | |
 
-### Recalibração
+## Reserva da boia (`reserva_ml`)
 
-Recalibre quando:
+1. Encha o reservatório e vá retirando água medida até a boia indicar **baixo** (a página mostra em ~2 s).
+2. Meça o volume que ainda sobrou no fundo — esse é o `reserva_ml`.
+3. Confira que as bombas ainda estão **submersas** nesse nível; se não estiverem, baixe a boia.
 
-- Trocar a bomba ou a mangueira.
-- Mudar a altura do vaso em relação ao reservatório.
-- A estimativa de autonomia divergir mais de 20% do volume real observado.
+## Verificação da estimativa
 
-## 3. Validação da autonomia
-
-Para verificar a estimativa:
-
-1. Encha o reservatório com um volume conhecido e informe na página web.
-2. Deixe o sistema funcionar por alguns dias.
-3. Quando a boia acusar nível baixo, meça o volume que restou.
-4. Compare `volume_inicial − volume_medido` com o consumo estimado no Grafana.
-5. Se houver desvio, ajuste as vazões proporcionalmente.
-
-## 4. Boia
-
-A boia é um contato digital: fechado = normal, aberto = baixo (ou o inverso, conforme o modelo). Ajuste `BOIA_ATIVO_BAIXO` no firmware conforme o modelo. Posicione a boia de forma que "baixo" ainda deixe água suficiente para as bombas não trabalharem a seco.
+Depois de alguns dias: compare o volume **medido** no reservatório com o volume estimado (`volume_referencia_ml − consumido_desde_referencia_ml` em `/api/status`). Diferenças acima de ~10 % indicam vazão desatualizada (recalibre) ou perdas (vazamento, evaporação). Esse comparativo é um dos critérios de aceite — ver [testes.md](testes.md).

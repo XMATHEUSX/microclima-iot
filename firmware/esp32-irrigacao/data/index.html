@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microclima — Irrigação</title>
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--tx:#1d2320;--mut:#5f6b65;--bd:#d9dfdb;--ac:#2f7d4f;--warn:#b86e00;--err:#b3261e;--ok:#2f7d4f}
+@media (prefers-color-scheme:dark){:root{--bg:#121614;--card:#1b211e;--tx:#e6ebe8;--mut:#9aa7a0;--bd:#2c3530;--ac:#5fbf86;--warn:#e0a040;--err:#f2867d;--ok:#5fbf86}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:16px;border-bottom:1px solid var(--bd);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0;flex:1}h2{font-size:16px;margin:0 0 10px}h3{font-size:15px;margin:0}
+main{max-width:980px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;border:1px solid var(--bd);color:var(--mut)}
+.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.warn{color:var(--warn);border-color:var(--warn)}.pill.err{color:var(--err);border-color:var(--err)}
+.big{font-size:28px;font-weight:600}.mut{color:var(--mut);font-size:13px}
+label{display:block;font-size:13px;color:var(--mut);margin-top:8px}
+input{width:100%;padding:7px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=checkbox]{width:auto}input.inv{border-color:var(--err)}
+button{padding:8px 12px;border-radius:6px;border:1px solid var(--ac);background:var(--ac);color:#fff;font:inherit;cursor:pointer}
+button.sec{background:transparent;color:var(--ac)}button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:10px}.row>*{flex:1;min-width:120px}
+.msg{margin-top:8px;font-size:13px}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
+details summary{cursor:pointer;color:var(--mut);margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border-bottom:1px solid var(--bd)}td:last-child{text-align:right}
+</style>
+</head>
+<body>
+<header>
+  <h1>Microclima — Irrigação</h1>
+  <span id="st-boia" class="pill">boia —</span>
+  <span id="st-mqtt" class="pill">MQTT —</span>
+  <span id="st-rel" class="pill">relógio —</span>
+</header>
+<main>
+  <section class="card">
+    <h2>Reservatório e autonomia</h2>
+    <div class="grid">
+      <div><div class="mut">Autonomia estimada</div><div id="au-dias" class="big">—</div><div id="au-motivo" class="mut"></div></div>
+      <div><table>
+        <tr><td>Água útil estimada</td><td id="au-util">—</td></tr>
+        <tr><td>Consumo médio diário</td><td id="au-media">—</td></tr>
+        <tr><td>Consumo hoje</td><td id="au-hoje">—</td></tr>
+        <tr><td>Dias de histórico</td><td id="au-hist">—</td></tr>
+        <tr><td>Volume de referência</td><td id="au-ref">—</td></tr>
+      </table></div>
+    </div>
+    <p class="mut">A estimativa usa a vazão calibrada × tempo de bomba. A boia só indica “normal/baixo”; ela não mede litros. A previsão não garante um número fixo de dias.</p>
+    <div class="row">
+      <div><label>Volume atual do reservatório (mL)</label><input id="vol" type="number" min="0" max="100000" step="10"></div>
+      <button onclick="enviarVolume(false)">Informar volume</button>
+    </div>
+    <div class="row">
+      <div><label>Água adicionada (mL)</label><input id="rep" type="number" min="1" max="100000" step="10"></div>
+      <button onclick="enviarVolume(true)">Registrar reposição</button>
+    </div>
+    <div id="msg-res" class="msg"></div>
+  </section>
+
+  <section>
+    <h2>Vasos</h2>
+    <div id="vasos" class="grid"></div>
+  </section>
+
+  <section class="card">
+    <h2>Parâmetros gerais</h2>
+    <div class="grid">
+      <div><label>Duração do pulso (ms)</label><input id="g-pulso_ms" type="number" min="200" max="30000"></div>
+      <div><label>Espera de estabilização (s)</label><input id="g-estabilizacao_s" type="number" min="10" max="3600"></div>
+      <div><label>Pulsos máximos por ciclo</label><input id="g-max_pulsos_ciclo" type="number" min="1" max="20"></div>
+      <div><label>Pausa após falha (h)</label><input id="g-pausa_falha_h" type="number" min="0.02" max="168" step="0.5"></div>
+      <div><label>Telemetria online (s)</label><input id="g-intervalo_telemetria_s" type="number" min="10" max="3600"></div>
+      <div><label>Registro offline (s)</label><input id="g-intervalo_offline_s" type="number" min="60" max="3600"></div>
+      <div><label>Reserva inutilizável (mL)</label><input id="g-reserva_ml" type="number" min="0" max="50000"></div>
+    </div>
+    <div class="row"><button onclick="salvarConfig()">Salvar todos os parâmetros</button></div>
+    <div id="msg-cfg" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Rede e MQTT</h2>
+    <div class="grid">
+      <div><label>Wi-Fi (SSID)</label><input id="r-wifi_ssid"></div>
+      <div><label>Senha do Wi-Fi (vazio = manter)</label><input id="r-wifi_senha" type="password"></div>
+      <div><label>Broker MQTT (host)</label><input id="r-mqtt_host" placeholder="mqtt.seudominio.com"></div>
+      <div><label>Porta</label><input id="r-mqtt_porta" type="number" min="1" max="65535"></div>
+      <div><label><input id="r-mqtt_tls" type="checkbox"> TLS (recomendado)</label></div>
+      <div><label>Usuário MQTT</label><input id="r-mqtt_usuario"></div>
+      <div><label>Senha MQTT (vazio = manter)</label><input id="r-mqtt_senha" type="password"></div>
+      <div><label>device_id</label><input id="r-device_id"></div>
+      <div><label>Nova senha da página (vazio = manter)</label><input id="r-admin_senha" type="password"></div>
+    </div>
+    <p id="r-ca" class="mut"></p>
+    <div class="row"><button onclick="salvarRede()">Salvar e reiniciar</button></div>
+    <div id="msg-rede" class="msg"></div>
+  </section>
+
+  <section class="card mut" id="rodape"></section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let cfg = null, status = null, editando = false;
+
+async function api(url, corpo) {
+  const r = await fetch(url, corpo === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(corpo)});
+  let j = {}; try { j = await r.json(); } catch (_) {}
+  if (!r.ok) throw new Error((j.erros || ['erro HTTP ' + r.status]).join('; '));
+  return j;
+}
+function msg(id, texto, ok) { const el = $(id); el.textContent = texto; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+function fmt(v, suf, casas = 0) { return v === undefined || v === null ? '—' : Number(v).toFixed(casas) + suf; }
+function pill(el, txt, cls) { el.textContent = txt; el.className = 'pill ' + cls; }
+
+// ---------------------------------------------------------------- render
+function renderVasos() {
+  const box = $('vasos');
+  if (!box.dataset.pronto) {
+    box.innerHTML = cfg.vasos.map(v => `
+      <div class="card" id="vaso-${v.vaso_id}">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h3>Vaso ${v.vaso_id}</h3><span class="pill" id="v${v.vaso_id}-estado">—</span></div>
+        <div class="big" id="v${v.vaso_id}-umid">—</div>
+        <div class="mut" id="v${v.vaso_id}-mv">—</div>
+        <label><input type="checkbox" id="v${v.vaso_id}-habilitado"> habilitado</label>
+        <label>Limite de solo seco (%)</label><input id="v${v.vaso_id}-limite_seco" type="number" min="0" max="95" step="0.5">
+        <label>Limite de recuperação (%)</label><input id="v${v.vaso_id}-limite_retorno" type="number" min="0" max="100" step="0.5">
+        <label>Tempo máximo da bomba (ms)</label><input id="v${v.vaso_id}-tempo_maximo_bomba_ms" type="number" min="500" max="${cfg.limites.tempo_bomba_absoluto_max_ms}" step="100">
+        <details><summary>Calibração</summary>
+          <label>Leitura seco (mV)</label><input id="v${v.vaso_id}-cal_seco_mv" type="number" min="0" max="3300">
+          <label>Leitura molhado (mV)</label><input id="v${v.vaso_id}-cal_molhado_mv" type="number" min="0" max="3300">
+          <div class="row"><button class="sec" onclick="usarLeitura(${v.vaso_id},'cal_seco_mv')">Usar leitura atual como seco</button>
+          <button class="sec" onclick="usarLeitura(${v.vaso_id},'cal_molhado_mv')">Usar leitura atual como molhado</button></div>
+          <label>Vazão da bomba (mL/s, 0 = não calibrada)</label><input id="v${v.vaso_id}-vazao_ml_s" type="number" min="0" max="100" step="0.01">
+          <div class="row"><div><label>Teste (ms)</label><input id="v${v.vaso_id}-teste_ms" type="number" value="5000" min="200" max="30000"></div>
+          <button class="sec" onclick="testarBomba(${v.vaso_id})">Ligar bomba</button></div>
+          <div class="row"><div><label>mL medidos no copo</label><input id="v${v.vaso_id}-ml_medidos" type="number" min="0" step="0.5"></div>
+          <button class="sec" onclick="calcVazao(${v.vaso_id})">Calcular vazão</button></div>
+        </details>
+        <div class="row"><button onclick="salvarConfig()">Salvar</button></div>
+        <div class="msg" id="v${v.vaso_id}-msg"></div>
+      </div>`).join('');
+    box.dataset.pronto = 1;
+    box.addEventListener('focusin', () => editando = true);
+  }
+  for (const v of cfg.vasos) {
+    for (const k of ['limite_seco', 'limite_retorno', 'tempo_maximo_bomba_ms', 'cal_seco_mv', 'cal_molhado_mv', 'vazao_ml_s'])
+      $(`v${v.vaso_id}-${k}`).value = v[k];
+    $(`v${v.vaso_id}-habilitado`).checked = v.habilitado;
+  }
+}
+
+function renderGlobal() {
+  const g = cfg.global;
+  $('g-pulso_ms').value = g.pulso_ms;
+  $('g-estabilizacao_s').value = g.estabilizacao_ms / 1000;
+  $('g-max_pulsos_ciclo').value = g.max_pulsos_ciclo;
+  $('g-pausa_falha_h').value = +(g.pausa_falha_ms / 3600000).toFixed(2);
+  $('g-intervalo_telemetria_s').value = g.intervalo_telemetria_s;
+  $('g-intervalo_offline_s').value = g.intervalo_offline_s;
+  $('g-reserva_ml').value = g.reserva_ml;
+}
+
+function renderStatus() {
+  const s = status;
+  pill($('st-boia'), 'boia ' + s.boia, s.boia === 'normal' ? 'ok' : 'err');
+  pill($('st-mqtt'), s.rede.mqtt_ok ? 'MQTT conectado' : (s.rede.wifi_ok ? 'MQTT offline' : 'Wi-Fi offline'), s.rede.mqtt_ok ? 'ok' : 'warn');
+  pill($('st-rel'), s.relogio.valido ? 'relógio ok' : 'relógio inválido', s.relogio.valido ? 'ok' : 'err');
+  for (const v of s.vasos) {
+    $(`v${v.vaso_id}-umid`).textContent = v.umidade === null ? 'sensor com falha' : v.umidade.toFixed(1) + ' %';
+    $(`v${v.vaso_id}-mv`).textContent = `leitura bruta: ${v.leitura_mv} mV` + (v.bomba_ligada ? ' · bomba LIGADA' : '');
+    const cls = v.estado === 'falha' || !v.sensor_ok ? 'err' : (v.estado === 'regando' ? 'warn' : 'ok');
+    pill($(`v${v.vaso_id}-estado`), v.estado, cls);
+  }
+  const a = s.autonomia;
+  if (a.disponivel) {
+    $('au-dias').textContent = a.dias_restantes.toFixed(1) + ' dias';
+    $('au-motivo').textContent = a.motivo === 'estimativa' ? 'estimativa baseada no consumo médio' : a.motivo;
+  } else {
+    $('au-dias').textContent = 'Autonomia indisponível';
+    $('au-motivo').textContent = a.motivo;
+  }
+  $('au-util').textContent = fmt(a.agua_util_ml, ' mL');
+  $('au-media').textContent = fmt(a.consumo_medio_diario_ml, ' mL/dia');
+  $('au-hoje').textContent = fmt(a.consumo_hoje_ml, ' mL');
+  $('au-hist').textContent = `${a.dias_historico} (mín. ${a.dias_minimos})`;
+  $('au-ref').textContent = fmt(a.volume_referencia_ml, ' mL');
+  $('rodape').textContent = `firmware ${s.firmware} · ${s.num_vasos} vaso(s) · uptime ${Math.floor(s.uptime_s / 60)} min · ` +
+    `fila offline ${(s.fila.bytes_pendentes / 1024).toFixed(1)} KiB (${s.fila.mensagens_descartadas} descartadas) · ` +
+    `RTC ${s.relogio.rtc_presente ? 'presente' : 'ausente'} · NTP ${s.relogio.ntp_sincronizado ? 'ok' : 'não sincronizado'} · ` +
+    `IP ${s.rede.ip}` + (s.rede.ap_ativo ? ' · ponto de acesso ativo' : '');
+}
+
+// ---------------------------------------------------------------- validação (espelha o firmware)
+function num(id) { const el = $(id); const v = el.value.trim() === '' ? NaN : Number(el.value); el.classList.toggle('inv', isNaN(v)); return v; }
+function validarVaso(v) {
+  const e = [];
+  if (!(v.limite_seco >= 0 && v.limite_seco <= 95)) e.push('limite de solo seco deve estar entre 0 e 95');
+  if (!(v.limite_retorno >= 0 && v.limite_retorno <= 100)) e.push('limite de recuperação deve estar entre 0 e 100');
+  if (!(v.limite_retorno >= v.limite_seco + 5)) e.push('recuperação deve ser ao menos 5 acima do limite seco');
+  if (!(v.tempo_maximo_bomba_ms >= 500 && v.tempo_maximo_bomba_ms <= cfg.limites.tempo_bomba_absoluto_max_ms)) e.push('tempo máximo fora da faixa');
+  if (!(v.vazao_ml_s >= 0 && v.vazao_ml_s <= 100)) e.push('vazão deve estar entre 0 e 100 mL/s');
+  if (!(v.cal_seco_mv <= 3300 && v.cal_seco_mv >= v.cal_molhado_mv + 200)) e.push('calibração: seco deve ser ≥ molhado + 200 mV');
+  return e;
+}
+function lerFormulario() {
+  const vasos = cfg.vasos.map(c => {
+    const id = c.vaso_id, v = {vaso_id: id};
+    for (const k of ['limite_seco', 'limite_retorno', 'tempo_maximo_bomba_ms', 'cal_seco_mv', 'cal_molhado_mv', 'vazao_ml_s']) v[k] = num(`v${id}-${k}`);
+    v.habilitado = $(`v${id}-habilitado`).checked;
+    return v;
+  });
+  const global = {
+    pulso_ms: num('g-pulso_ms'),
+    estabilizacao_ms: Math.round(num('g-estabilizacao_s') * 1000),
+    max_pulsos_ciclo: num('g-max_pulsos_ciclo'),
+    pausa_falha_ms: Math.round(num('g-pausa_falha_h') * 3600000),
+    intervalo_telemetria_s: num('g-intervalo_telemetria_s'),
+    intervalo_offline_s: num('g-intervalo_offline_s'),
+    reserva_ml: num('g-reserva_ml'),
+  };
+  return {vasos, global};
+}
+
+// ---------------------------------------------------------------- ações
+async function salvarConfig() {
+  const dados = lerFormulario();
+  let erros = [];
+  for (const v of dados.vasos) {
+    const e = validarVaso(v);
+    $(`v${v.vaso_id}-msg`).textContent = e.join('; ');
+    $(`v${v.vaso_id}-msg`).className = 'msg err';
+    erros = erros.concat(e.map(x => `vaso ${v.vaso_id}: ${x}`));
+  }
+  const g = dados.global;
+  if (!(g.pulso_ms >= 200 && g.pulso_ms <= 30000)) erros.push('pulso fora da faixa (200–30000 ms)');
+  if (!(g.estabilizacao_ms >= 10000 && g.estabilizacao_ms <= 3600000)) erros.push('estabilização fora da faixa (10–3600 s)');
+  if (!(g.max_pulsos_ciclo >= 1 && g.max_pulsos_ciclo <= 20)) erros.push('pulsos por ciclo: 1–20');
+  if (!(g.pausa_falha_ms >= 60000 && g.pausa_falha_ms <= 604800000)) erros.push('pausa após falha: 1 min a 7 dias');
+  if (!(g.intervalo_telemetria_s >= 10 && g.intervalo_telemetria_s <= 3600)) erros.push('telemetria: 10–3600 s');
+  if (!(g.intervalo_offline_s >= 60 && g.intervalo_offline_s <= 3600)) erros.push('registro offline: 60–3600 s');
+  if (!(g.reserva_ml >= 0 && g.reserva_ml <= 50000)) erros.push('reserva: 0–50000 mL');
+  if (erros.length) { msg('msg-cfg', 'Corrija antes de salvar: ' + erros.join('; '), false); return; }
+  try {
+    await api('/api/config', dados);
+    msg('msg-cfg', 'Parâmetros gravados na NVS.', true);
+    for (const v of dados.vasos) msg(`v${v.vaso_id}-msg`, 'Gravado.', true);
+    editando = false;
+    cfg = Object.assign(cfg, await api('/api/config'));
+  } catch (e) { msg('msg-cfg', e.message, false); }
+}
+
+function usarLeitura(id, campo) {
+  const v = status && status.vasos.find(x => x.vaso_id === id);
+  if (v) { $(`v${id}-${campo}`).value = v.leitura_mv; editando = true; }
+}
+
+async function testarBomba(id) {
+  const dur = num(`v${id}-teste_ms`);
+  if (!(dur >= 200 && dur <= 30000)) { msg(`v${id}-msg`, 'duração do teste: 200–30000 ms', false); return; }
+  try {
+    const r = await api('/api/bomba/teste', {vaso_id: id, duracao_ms: dur});
+    $(`v${id}-teste_ms`).value = r.duracao_ms;
+    msg(`v${id}-msg`, `Bomba ligada por ${r.duracao_ms} ms. Meça o volume no copo e calcule a vazão.`, true);
+  } catch (e) { msg(`v${id}-msg`, e.message, false); }
+}
+
+function calcVazao(id) {
+  const ml = num(`v${id}-ml_medidos`), ms = num(`v${id}-teste_ms`);
+  if (!(ml > 0 && ms > 0)) { msg(`v${id}-msg`, 'informe os mL medidos e a duração do teste', false); return; }
+  $(`v${id}-vazao_ml_s`).value = (ml / (ms / 1000)).toFixed(2);
+  editando = true;
+  msg(`v${id}-msg`, 'Vazão calculada. Clique em Salvar para gravar. Repita o teste 3× e use a média.', true);
+}
+
+async function enviarVolume(reposicao) {
+  const id = reposicao ? 'rep' : 'vol', v = num(id);
+  if (!(v >= (reposicao ? 1 : 0) && v <= 100000)) { msg('msg-res', 'valor fora da faixa (0–100000 mL)', false); return; }
+  try {
+    await api(reposicao ? '/api/reservatorio/reposicao' : '/api/reservatorio/volume', reposicao ? {adicionado_ml: v} : {volume_ml: v});
+    msg('msg-res', reposicao ? 'Reposição registrada.' : 'Volume informado.', true);
+    $(id).value = '';
+    atualizar();
+  } catch (e) { msg('msg-res', e.message, false); }
+}
+
+async function carregarRede() {
+  const r = await api('/api/rede');
+  for (const k of ['wifi_ssid', 'mqtt_host', 'mqtt_porta', 'mqtt_usuario', 'device_id']) $('r-' + k).value = r[k];
+  $('r-mqtt_tls').checked = r.mqtt_tls;
+  $('r-ca').textContent = r.ca_presente ? 'Certificado da CA (/ca.pem) presente.' : 'Atenção: /ca.pem ausente — com TLS ativo o ESP32 não conecta ao broker.';
+}
+async function salvarRede() {
+  const corpo = {};
+  for (const k of ['wifi_ssid', 'wifi_senha', 'mqtt_host', 'mqtt_usuario', 'mqtt_senha', 'device_id', 'admin_senha']) corpo[k] = $('r-' + k).value;
+  corpo.mqtt_porta = num('r-mqtt_porta');
+  corpo.mqtt_tls = $('r-mqtt_tls').checked;
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(corpo.device_id)) { msg('msg-rede', 'device_id: letras, números, - e _ (até 32)', false); return; }
+  if (!(corpo.mqtt_porta >= 1 && corpo.mqtt_porta <= 65535)) { msg('msg-rede', 'porta inválida', false); return; }
+  if (corpo.admin_senha && corpo.admin_senha.length < 8) { msg('msg-rede', 'senha da página: mínimo 8 caracteres', false); return; }
+  try { const r = await api('/api/rede', corpo); msg('msg-rede', r.mensagem, true); }
+  catch (e) { msg('msg-rede', e.message, false); }
+}
+
+async function atualizar() {
+  try { status = await api('/api/status'); renderStatus(); } catch (e) { pill($('st-mqtt'), 'sem resposta do ESP32', 'err'); }
+}
+
+(async () => {
+  cfg = await api('/api/config');
+  renderVasos(); renderGlobal();
+  await atualizar();
+  carregarRede().catch(() => {});
+  setInterval(atualizar, 3000);
+})();
+</script>
+</body>
+</html>

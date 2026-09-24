@@ -1,0 +1,12 @@
+# ACL do Mosquitto — princípio do menor privilégio.
+# Os nomes de usuário precisam ser iguais aos criados por scripts/criar-usuarios-mqtt.sh.
+
+# Dispositivo de irrigação: só publica no próprio prefixo.
+# Não assina nada: o ESP32 não recebe comandos pela nuvem (a decisão de regar é local).
+user esp32-irrigacao-01
+topic write microclima/irrigacao/#
+
+# Telegraf: só lê.
+user telegraf
+topic read microclima/irrigacao/#
+topic read $SYS/broker/uptime

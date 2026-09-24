@@ -1,61 +1,122 @@
+# Microclima IoT — serviços da VPS (Hetzner)
+#
+#   ESP32 --MQTT/TLS:8883--> Mosquitto --(rede interna)--> Telegraf --> InfluxDB <-- Grafana <--HTTPS:443-- navegador
+#
+# Portas públicas: 80/443 (Caddy: HTTPS do Grafana e emissão dos certificados)
+#                  8883     (MQTT com TLS, somente com usuário/senha)
+# InfluxDB fica restrito a 127.0.0.1 (acesso administrativo por túnel SSH).
+#
+# Uso (detalhes em ../docs/instalacao-vps.md):
+#       cp .env.example .env  &&  editar .env
+#       ./scripts/criar-usuarios-mqtt.sh
+#       docker compose up -d caddy                # emite os certificados
+#       ./scripts/copiar-certificados.sh          # entrega o certificado ao Mosquitto
+#       docker compose up -d
+
+name: microclima
+
 services:
-  mosquitto:
-    image: eclipse-mosquitto:2
-    container_name: microclima-mosquitto
+  caddy:
+    image: caddy:2.8
     restart: unless-stopped
     ports:
-      - "8883:8883"   # MQTT com TLS (única porta exposta)
+      - "80:80"
+      - "443:443"
+    environment:
+      GRAFANA_DOMINIO: ${GRAFANA_DOMINIO}
+      MQTT_DOMINIO: ${MQTT_DOMINIO}
+      ACME_EMAIL: ${ACME_EMAIL}
     volumes:
-      - ./mosquitto/config:/mosquitto/config:ro
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    restart: unless-stopped
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
       - ./mosquitto/certs:/mosquitto/certs:ro
-      - ./mosquitto/data:/mosquitto/data
-      - ./mosquitto/log:/mosquitto/log
+      - mosquitto_data:/mosquitto/data
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 1883 -u \"$$TELEGRAF_MQTT_USUARIO\" -P \"$$TELEGRAF_MQTT_SENHA\" -t '$$SYS/broker/uptime' -C 1 -W 5 >/dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    environment:
+      TELEGRAF_MQTT_USUARIO: ${TELEGRAF_MQTT_USUARIO:-telegraf}
+      TELEGRAF_MQTT_SENHA: ${TELEGRAF_MQTT_SENHA}
 
   influxdb:
-    image: influxdb:2
-    container_name: microclima-influxdb
+    image: influxdb:2.7
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:8086:8086"
     environment:
       DOCKER_INFLUXDB_INIT_MODE: setup
-      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_USER}
-      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD}
-      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG}
-      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET}
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_USUARIO:-admin}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_SENHA}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG:-microclima}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET:-microclima}
+      DOCKER_INFLUXDB_INIT_RETENTION: ${INFLUX_RETENCAO:-400d}
       DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN}
     volumes:
-      - ./influxdb/data:/var/lib/influxdb2
-    # Sem "ports": só acessível pela rede interna do compose.
+      - influxdb_data:/var/lib/influxdb2
+      - influxdb_config:/etc/influxdb2
+    healthcheck:
+      test: ["CMD", "influx", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
 
   telegraf:
-    image: telegraf:1.31
-    container_name: microclima-telegraf
+    image: telegraf:1.32
     restart: unless-stopped
     depends_on:
-      - mosquitto
-      - influxdb
+      influxdb:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
     environment:
-      MQTT_USER: ${MQTT_TELEGRAF_USER}
-      MQTT_PASSWORD: ${MQTT_TELEGRAF_PASSWORD}
-      INFLUX_ORG: ${INFLUX_ORG}
-      INFLUX_BUCKET: ${INFLUX_BUCKET}
+      TELEGRAF_MQTT_USUARIO: ${TELEGRAF_MQTT_USUARIO:-telegraf}
+      TELEGRAF_MQTT_SENHA: ${TELEGRAF_MQTT_SENHA}
       INFLUX_TOKEN: ${INFLUX_TOKEN}
+      INFLUX_ORG: ${INFLUX_ORG:-microclima}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:-microclima}
     volumes:
       - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
 
   grafana:
-    image: grafana/grafana:11.2.0
-    container_name: microclima-grafana
+    image: grafana/grafana-oss:11.4.0
     restart: unless-stopped
     depends_on:
       - influxdb
     ports:
-      - "127.0.0.1:3000:3000"   # exponha via reverse proxy com HTTPS (Caddy/Nginx)
+      # Só em 127.0.0.1: acesso público passa pelo Caddy (HTTPS).
+      - "127.0.0.1:3000:3000"
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
-      INFLUX_ORG: ${INFLUX_ORG}
-      INFLUX_BUCKET: ${INFLUX_BUCKET}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USUARIO:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_SENHA}
+      GF_SERVER_ROOT_URL: https://${GRAFANA_DOMINIO:-localhost}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
       INFLUX_TOKEN: ${INFLUX_TOKEN}
+      INFLUX_ORG: ${INFLUX_ORG:-microclima}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:-microclima}
     volumes:
-      - ./grafana/data:/var/lib/grafana
+      - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  caddy_data:
+  caddy_config:
+  mosquitto_data:
+  influxdb_data:
+  influxdb_config:
+  grafana_data:

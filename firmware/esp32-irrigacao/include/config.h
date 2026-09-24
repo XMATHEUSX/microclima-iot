@@ -1,50 +1,77 @@
 #pragma once
-#include <Arduino.h>
+// Configuração de hardware e constantes de compilação.
+// Valores ajustáveis em campo (limites, tempos, vazão) ficam na NVS e são
+// alterados pela página web; aqui ficam apenas pinos e limites de segurança.
 
-// ---------- Hardware ----------
-constexpr uint8_t NUM_VASOS = 4;
+#include <stdint.h>
 
-// ADC1 (funciona com Wi-Fi ligado). Veja hardware/diagrama-ligacao.md
-constexpr uint8_t PINO_SENSOR[NUM_VASOS] = {34, 35, 32, 33};
-constexpr uint8_t PINO_BOMBA[NUM_VASOS]  = {16, 17, 18, 19};
-constexpr uint8_t PINO_BOIA = 27;
+#ifndef MC_NUM_VASOS
+#define MC_NUM_VASOS 1
+#endif
 
-// Módulos relé comuns ligam com LOW. Ajuste conforme o módulo.
-constexpr bool BOMBA_ATIVA_BAIXO = true;
-// Boia: true se "nível baixo" = contato aberto (GPIO lê HIGH com pull-up).
-constexpr bool BOIA_ATIVO_BAIXO = true;
+#ifndef MC_FIRMWARE_VERSAO
+#define MC_FIRMWARE_VERSAO "dev"
+#endif
 
-// ---------- Amostragem ----------
-constexpr uint8_t  AMOSTRAS_ADC = 10;
-constexpr uint32_t INTERVALO_LEITURA_MS   = 5000;    // leitura dos sensores
-constexpr uint32_t INTERVALO_PUBLICACAO_MS = 60000;  // umidade / estado / reservatório
-constexpr uint32_t INTERVALO_AUTONOMIA_MS = 600000;  // 10 min
+namespace mc {
 
-// Faixa válida do ADC. Fora disso = sensor desconectado ou em curto.
-constexpr uint16_t ADC_MIN_VALIDO = 300;
-constexpr uint16_t ADC_MAX_VALIDO = 4000;
+constexpr uint8_t MAX_VASOS = 4;
+constexpr uint8_t NUM_VASOS = MC_NUM_VASOS;
+static_assert(NUM_VASOS >= 1 && NUM_VASOS <= MAX_VASOS, "MC_NUM_VASOS deve estar entre 1 e 4");
 
-// ---------- Padrões de configuração por vaso ----------
-struct ConfigVaso {
-    uint8_t  limiteMinimo      = 30;     // % inicia a rega
-    uint8_t  limiteRecuperacao = 45;     // % encerra a rega
-    uint32_t pulsoMs           = 3000;   // duração de cada pulso da bomba
-    uint32_t esperaMs          = 60000;  // espera entre pulsos
-    uint32_t tempoMaxBombaMs   = 30000;  // proteção: bomba total por ciclo
-    float    vazaoMlS          = 20.0f;  // vazão calibrada
-    uint16_t adcSeco           = 3000;   // calibração do sensor
-    uint16_t adcMolhado        = 1400;
-    bool     habilitado        = true;
-};
+// ---------------------------------------------------------------------------
+// Pinos (ESP32 DevKit v1 / ESP32-WROOM-32)
+// ---------------------------------------------------------------------------
+// Sensores: somente pinos do ADC1. O ADC2 não pode ser usado com o Wi-Fi ativo.
+//   GPIO32 = ADC1_CH4, GPIO33 = ADC1_CH5, GPIO34 = ADC1_CH6, GPIO35 = ADC1_CH7
+//   (34 e 35 são somente entrada, o que basta para leitura analógica.)
+constexpr uint8_t PINOS_SENSOR[MAX_VASOS] = {32, 33, 34, 35};
 
-// ---------- Fila offline ----------
-constexpr const char* ARQUIVO_FILA = "/fila.jsonl";
-constexpr size_t FILA_TAMANHO_MAX_BYTES = 200 * 1024;  // ~200 KB
-constexpr uint8_t REENVIO_LOTE = 20;   // mensagens por iteração do loop
+// Bombas: saída digital para o GATE do MOSFET / entrada do módulo driver.
+// NUNCA ligar a bomba diretamente no GPIO.
+// Evitados: pinos de strapping (0, 2, 5, 12, 15), flash (6-11) e 1/3 (UART).
+constexpr uint8_t PINOS_BOMBA[MAX_VASOS] = {25, 26, 27, 13};
+// Nível lógico que liga a bomba (HIGH para MOSFET canal N low-side).
+constexpr bool BOMBA_ATIVA_EM_ALTO = true;
 
-// ---------- MQTT ----------
-constexpr const char* MQTT_PREFIXO = "microclima/irrigacao/";
-constexpr const char* MQTT_CLIENT_ID = "esp32-microclima";
+// Boia de nível baixo: contato entre o GPIO e o GND, pull-up interno.
+// Ligação à prova de falha: contato FECHADO = água normal (GPIO em LOW).
+// Fio rompido/desconectado lê HIGH => tratado como nível baixo => bombas bloqueadas.
+constexpr uint8_t PINO_BOIA = 4;
+constexpr bool BOIA_NORMAL_EM_BAIXO = true;
 
-// ---------- Web ----------
-constexpr const char* HOSTNAME = "microclima";
+// RTC DS3231 (I2C padrão)
+constexpr uint8_t PINO_I2C_SDA = 21;
+constexpr uint8_t PINO_I2C_SCL = 22;
+
+// LED de status (LED azul da DevKit)
+constexpr uint8_t PINO_LED = 2;
+
+// ---------------------------------------------------------------------------
+// Limites de segurança (não configuráveis pela página)
+// ---------------------------------------------------------------------------
+constexpr uint32_t TEMPO_BOMBA_ABSOLUTO_MAX_MS = 30000;  // teto duro de qualquer acionamento
+constexpr uint32_t MARGEM_FAILSAFE_MS = 500;             // timer de hardware desliga após max + margem
+constexpr uint32_t BOIA_DEBOUNCE_MS = 2000;              // estado precisa ficar estável por 2 s
+
+// Sensor capacitivo: leituras fora desta faixa indicam fio solto ou curto.
+constexpr uint16_t SENSOR_MV_MIN_VALIDO = 150;
+constexpr uint16_t SENSOR_MV_MAX_VALIDO = 3150;
+constexpr uint8_t SENSOR_AMOSTRAS = 15;                  // mediana de N leituras
+
+// Período das tarefas
+constexpr uint32_t PERIODO_CONTROLE_MS = 200;
+constexpr uint32_t PERIODO_LEITURA_SENSOR_MS = 2000;
+
+// Fila offline (LittleFS)
+constexpr uint32_t FILA_TAM_ARQUIVO = 16 * 1024;         // rotação a cada 16 KiB
+constexpr uint32_t FILA_TAM_MAXIMO = 900 * 1024;         // acima disso descarta o arquivo mais antigo
+
+// Autonomia
+constexpr uint8_t AUTONOMIA_DIAS_HISTORICO = 7;          // média móvel dos últimos 7 dias completos
+constexpr uint8_t AUTONOMIA_DIAS_MINIMOS = 2;            // abaixo disso: "dados insuficientes"
+
+// Relógio: qualquer horário anterior a 2025-01-01 é considerado inválido.
+constexpr int64_t EPOCH_MINIMO_VALIDO = 1735689600LL;
+
+}  // namespace mc

@@ -1,88 +1,100 @@
-# Plano de testes
+# Testes
 
-Cada teste corresponde a um critério de sucesso do handoff.
+Três níveis: **unitários** (lógica pura no PC), **integração da nuvem** (sem hardware) e **bancada/campo** (com hardware). Cada teste de bancada tem critério de aprovação objetivo e está ligado a um critério de aceite do MVP.
 
-## T1 — Acionamento seletivo
+## 1. Testes unitários
 
-**Critério:** somente a bomba correspondente ao vaso é acionada.
+```bash
+cd firmware/esp32-irrigacao
+pio test -e native
+```
 
-1. Configure os quatro vasos com `limite_minimo = 30`.
-2. Deixe o sensor do vaso 2 seco ao ar e os outros três em água.
-3. Observe: apenas a bomba 2 deve ligar.
-4. Verifique no tópico `eventos` que só há `rega` com `vaso: 2`.
+24 casos em `test/test_logica/test_main.cpp`, cobrindo: conversão mV → %, detecção de sensor desconectado, mediana, debounce da boia, acionamento somente do vaso seco, teto de tempo por vaso, uma bomba por vez, bloqueio e interrupção pela boia, histerese, falha após N pulsos, sensor inválido, vaso desabilitado, estouro do `millis()`, autonomia (sem volume, histórico curto, estimativa, vazão não calibrada, boia baixa, reposição, lacuna de dias) e validação de parâmetros.
 
-## T2 — Limites individuais
+## 2. Integração da nuvem (sem ESP32)
 
-**Critério:** cada vaso usa limites próprios.
+```bash
+cd infraestrutura
+docker compose up -d mosquitto influxdb telegraf grafana
+./scripts/simular-dispositivo.sh
+```
 
-1. Configure vaso 1 com `limite_minimo = 20` e vaso 2 com `limite_minimo = 60`.
-2. Coloque ambos os sensores em condição de ~40% de umidade.
-3. Observe: bomba 2 liga, bomba 1 não.
+Verificar no Grafana (ou via `influx query`):
 
-## T3 — Bloqueio pela boia
+- [ ] 48 pontos de `umidade` (12 instantes × 4 vasos), com `vaso_id` 1–4
+- [ ] evento `bomba_acionada` enviado 2× aparece **1×** (deduplicação)
+- [ ] todos os painéis do dashboard retornam dados
+- [ ] publicação com usuário `telegraf` é descartada pela ACL; conexão anônima é recusada
 
-**Critério:** a bomba não funciona com nível baixo.
+## 3. Bancada e campo
 
-1. Com o vaso 1 seco (rega pendente), levante a boia manualmente para simular nível baixo.
-2. Observe: bomba 1 não liga.
-3. Verifique evento `reservatorio_baixo` e estado `bloqueado`.
-4. Solte a boia. A rega deve retomar no próximo ciclo.
+Registre data, versão do firmware (`/api/status`) e resultado de cada teste.
 
-## T4 — Persistência na NVS
+| # | Teste | Procedimento | Aprovado se | Critério de aceite |
+|---|---|---|---|---|
+| T1 | Leitura independente | Sensores 1–4 em copos com níveis diferentes de água | cada vaso mostra leitura diferente e coerente; desconectar um sensor gera `sensor_falha` só nele | leitura independente por vaso |
+| T2 | Limites próprios | Vaso 1 com `limite_seco` 30, vaso 2 com 60; ambos no mesmo solo com ~45 % | só o vaso 2 inicia ciclo | limites próprios por vaso |
+| T3 | Bomba correta | Secar o sensor do vaso 3 (ar) | só a bomba 3 liga; LEDs/multímetro nas outras saídas em 0 V | só a bomba do vaso selecionado |
+| T4 | Tempo máximo | `tempo_maximo_bomba_ms` = 1000, `pulso_ms` = 5000 | bomba liga ~1,0 s (cronometrar/osciloscópio); evento com `duracao_ms` 1000 | — |
+| T5 | Bloqueio da boia | Com um vaso pedindo água, baixar a boia; depois, baixar a boia **durante** um pulso; depois, desconectar o fio da boia | nenhuma bomba liga; pulso é cortado em ≤ 0,2 s + evento `bomba_interrompida`; fio solto = "baixo" | bombas não ligam com a boia baixa |
+| T6 | Persistência | Alterar limites e vazão, reiniciar (botão EN e tirar da tomada) | valores iguais após o boot | parâmetros continuam após reinicialização |
+| T7 | Offline | Desligar o roteador por 2 h com um vaso regando periodicamente | irrigação continua; `fila_bytes` cresce; página local responde | ESP32 funciona sem internet |
+| T8 | Reenvio sem duplicação | Religar o roteador após T7; na sequência, reiniciar o ESP32 durante a drenagem | fila zera; no InfluxDB, `count(msg_id)` = `count(distinct msg_id)` no período; eventos com horário do momento em que ocorreram | fila offline reenviada sem duplicação; eventos com timestamp |
+| T9 | Horário sem internet | Tirar o ESP32 da tomada, esperar 10 min, ligar **sem** Wi-Fi | `/api/status` mostra relógio válido (RTC) e hora correta ±2 s | eventos possuem timestamp |
+| T10 | Caminho completo | ESP32 online por 1 h | dados de umidade, eventos e autonomia no Grafana | dados chegam ao InfluxDB via MQTT e Telegraf; Grafana mostra umidade, acionamentos, falhas e autonomia |
+| T11 | Vaso sem resposta | Sensor fora da terra, dentro de um copo seco, com a mangueira fora do vaso | após `max_pulsos_ciclo` pulsos: `falha_sem_resposta`, vaso em `falha`, sem novas regas até o fim da pausa | — |
+| T12 | Dados insuficientes | Após `pio run -t erase`, sem volume informado | página e Grafana: "Autonomia indisponível: dados insuficientes" + motivo | sistema informa quando não há dados suficientes |
+| T13 | **72 horas** | Ver abaixo | ver abaixo | teste de 72 h sem rega manual; previsão comparada com volume medido; estimativa usa vazão calibrada e volume informado |
 
-**Critério:** a configuração permanece após reiniciar o ESP32.
+Consulta para T8 (no Data Explorer do InfluxDB ou `influx query`):
 
-1. Altere `limite_minimo` do vaso 3 para 42 pela página web.
-2. Desligue e ligue o ESP32.
-3. Abra a página web: o valor deve ser 42.
+```flux
+dados = from(bucket: "microclima")
+  |> range(start: -1d)
+  |> filter(fn: (r) => r._field == "msg_id")
+  |> group()
+total = dados |> count() |> findRecord(fn: (key) => true, idx: 0)
+distintos = dados |> distinct() |> count() |> findRecord(fn: (key) => true, idx: 0)
+array.from(rows: [{total: total._value, distintos: distintos._value}])
+```
 
-## T5 — Controle sem internet
+(adicione `import "array"` no início.) Aprovado se `total == distintos`.
 
-**Critério:** o controle continua sem internet.
+## T13 — teste de 72 horas
 
-1. Desligue o roteador Wi-Fi (ou bloqueie o ESP32 no roteador).
-2. Deixe o vaso 1 seco.
-3. Observe: a bomba 1 liga normalmente.
-4. O monitor serial deve mostrar mensagens sendo gravadas na fila.
+Preparação:
 
-## T6 — Reenvio da fila offline
+1. 4 vasos com plantas/substrato, sensores calibrados ([calibracao.md](calibracao.md)), vazões calibradas.
+2. Encher o reservatório, **medir** o volume e informar na página. Registrar `reserva_ml`.
+3. Anotar: início, volume inicial, limites de cada vaso, versão do firmware.
+4. Pelo menos 2 dias completos de histórico antes do início, para a autonomia estar disponível (ou aceite que ela aparece durante o teste).
 
-**Critério:** os dados armazenados localmente são reenviados.
+Durante 72 h (sem rega manual e sem reposição):
 
-1. Continue o T5 por pelo menos 10 minutos.
-2. Religue o Wi-Fi.
-3. Observe no Grafana: os pontos de umidade do período offline aparecem no horário correto (não agrupados no horário da reconexão).
-4. Verifique evento `reenvio` com a contagem de mensagens.
+- ao menos uma queda de internet de ≥ 1 h (T7/T8 dentro do T13);
+- registrar diariamente, no mesmo horário: volume **medido** no reservatório e volume **estimado** (`/api/status`), autonomia exibida.
 
-## T7 — Painéis no Grafana
+Ao final:
 
-**Critério:** o Grafana mostra umidade, acionamentos, falhas e autonomia estimada.
+| Dia | Volume medido (mL) | Volume estimado (mL) | Erro (%) | Autonomia exibida (dias) | Observações |
+|---|---|---|---|---|---|
+| 0 | | | | | |
+| 1 | | | | | |
+| 2 | | | | | |
+| 3 | | | | | |
 
-Verifique que o dashboard contém:
+Aprovado se:
 
-- [ ] Umidade dos 4 vasos ao longo do tempo, com linhas de limite.
-- [ ] Acionamentos de bomba (eventos `rega`) como anotações ou barras.
-- [ ] Estado do reservatório e alertas de nível baixo.
-- [ ] Dias restantes de autonomia.
-- [ ] Alerta quando o dispositivo fica offline (LWT).
+- [ ] nenhuma rega manual foi necessária e nenhum vaso ficou abaixo do `limite_seco` por mais de um ciclo sem gerar `falha_sem_resposta`;
+- [ ] nenhuma bomba ligou com a boia baixa;
+- [ ] todos os dados das 72 h estão no InfluxDB, sem lacunas além das quedas registradas (preenchidas pela fila) e sem duplicação;
+- [ ] erro entre volume estimado e medido registrado e discutido. O objetivo é documentar a precisão, não garantir um valor — diferenças grandes apontam vazão a recalibrar ou perdas (vazamento/evaporação).
 
-## T8 — Validação da autonomia
+## Tabela de calibração (anexar ao relatório)
 
-**Critério:** a previsão de consumo é comparada com o volume medido.
-
-Siga a seção "Validação da autonomia" em `calibracao.md` e registre:
-
-| Data | Volume inicial | Volume medido no final | Consumo real | Consumo estimado | Desvio |
-|------|----------------|------------------------|--------------|------------------|--------|
-| | | | | | |
-
-## T9 — Proteção de tempo máximo
-
-1. Configure `tempo_max_bomba_ms = 10000` no vaso 1.
-2. Deixe o sensor 1 seco ao ar (nunca vai atingir a recuperação).
-3. Observe: após 10 s acumulados de bomba, o ciclo encerra com evento `tempo_max_atingido`.
-
-## T10 — Sensor desconectado
-
-1. Desconecte o sensor do vaso 4.
-2. Observe: estado `erro_sensor`, bomba 4 não aciona, evento publicado.
+| Vaso | Sensor seco (mV) | Sensor molhado (mV) | Substrato | Vazão média (mL/s) | Data |
+|---|---|---|---|---|---|
+| 1 | | | | | |
+| 2 | | | | | |
+| 3 | | | | | |
+| 4 | | | | | |

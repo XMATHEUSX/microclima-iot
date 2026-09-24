@@ -1,94 +1,128 @@
 # Tópicos MQTT
 
-Prefixo: `microclima/irrigacao/`
+Prefixo: `microclima/irrigacao`. O ESP32 **só publica** (usuário com permissão `write` na ACL). Nenhum tópico de comando é assinado.
 
-Todos os payloads são JSON e incluem `ts` (Unix epoch em segundos, do RTC). O Telegraf usa esse campo como timestamp da medição, o que permite reenviar dados armazenados offline no horário correto.
+| Tópico | QoS | Retido | Via fila offline | Quando |
+|---|---|---|---|---|
+| `vaso/<1..4>/umidade` | 1 | não | sim | a cada `intervalo_telemetria_s` (online) ou `intervalo_offline_s` (offline) |
+| `reservatorio/nivel` | 1 | não | sim | idem |
+| `autonomia` | 1 | não | sim | idem |
+| `eventos` | 1 | não | sim | a cada evento |
+| `estado` | 1 | **sim** | não | a cada `intervalo_telemetria_s` com MQTT conectado; LWT na queda |
+| `config` | 1 | **sim** | não | na conexão e a cada alteração |
 
-## Tópicos publicados pelo ESP32
+## Campos comuns (tópicos que passam pela fila)
 
-| Tópico | QoS | Retain | Frequência |
-|--------|-----|--------|------------|
-| `microclima/irrigacao/vaso1/umidade` | 1 | não | a cada 60 s |
-| `microclima/irrigacao/vaso2/umidade` | 1 | não | a cada 60 s |
-| `microclima/irrigacao/vaso3/umidade` | 1 | não | a cada 60 s |
-| `microclima/irrigacao/vaso4/umidade` | 1 | não | a cada 60 s |
-| `microclima/irrigacao/reservatorio` | 1 | sim | a cada 60 s e em mudança |
-| `microclima/irrigacao/autonomia` | 1 | sim | a cada 10 min e após rega |
-| `microclima/irrigacao/eventos` | 1 | não | quando ocorre |
-| `microclima/irrigacao/estado` | 1 | sim | a cada 60 s e em mudança |
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `device_id` | texto | identificador do ESP32 (configurável na página) |
+| `msg_id` | texto | `<boot>-<sequência>`, único por dispositivo |
+| `timestamp` | texto | ISO 8601 UTC com milissegundos |
+| `ts_ms` | inteiro | mesmo instante em ms desde 1970 — usado pelo Telegraf como horário do ponto |
 
-### `vasoN/umidade`
-
-```json
-{"ts": 1757548800, "vaso": 1, "umidade": 27.4, "adc": 2310, "estado": "regando"}
-```
-
-- `umidade`: percentual calibrado (0 = seco ao ar, 100 = submerso).
-- `adc`: leitura bruta, útil para recalibrar.
-- `estado`: `medindo` | `regando` | `aguardando` | `bloqueado` | `erro_sensor`.
-
-### `reservatorio`
-
-```json
-{"ts": 1757548800, "nivel": "normal", "volume_estimado_ml": 4200}
-```
-
-- `nivel`: `normal` | `baixo`.
-
-### `autonomia`
-
-```json
-{"ts": 1757548800, "dias_restantes": 6.3, "consumo_diario_ml": 650, "volume_estimado_ml": 4200}
-```
-
-### `eventos`
-
-```json
-{"ts": 1757548800, "tipo": "rega", "vaso": 1, "duracao_ms": 3000, "volume_ml": 60}
-```
-
-Tipos de evento:
-
-| `tipo` | Campos extras | Descrição |
-|--------|---------------|-----------|
-| `rega` | `vaso`, `duracao_ms`, `volume_ml` | Um pulso de bomba executado |
-| `rega_concluida` | `vaso`, `tempo_total_ms`, `volume_ml` | Ciclo encerrado por atingir a recuperação |
-| `tempo_max_atingido` | `vaso`, `tempo_total_ms` | Ciclo encerrado pela proteção de tempo |
-| `reservatorio_baixo` | — | Boia sinalizou nível baixo |
-| `reservatorio_normal` | — | Boia voltou ao normal |
-| `reposicao` | `volume_ml` | Usuário registrou reposição de água |
-| `erro_sensor` | `vaso`, `adc` | Leitura fora da faixa válida |
-| `config_alterada` | `vaso` | Parâmetros alterados pela página web |
-| `boot` | `motivo` | ESP32 reiniciou |
-| `reenvio` | `mensagens` | Fila offline foi reenviada |
-
-### `estado`
+## `vaso/<n>/umidade`
 
 ```json
 {
-  "ts": 1757548800,
-  "uptime_s": 86400,
-  "wifi_rssi": -61,
-  "fila_offline": 0,
-  "vasos": [
-    {"vaso": 1, "umidade": 27.4, "estado": "regando", "limite_minimo": 30, "limite_recuperacao": 45},
-    {"vaso": 2, "umidade": 51.0, "estado": "medindo", "limite_minimo": 35, "limite_recuperacao": 50},
-    {"vaso": 3, "umidade": 44.2, "estado": "medindo", "limite_minimo": 30, "limite_recuperacao": 45},
-    {"vaso": 4, "umidade": 38.9, "estado": "medindo", "limite_minimo": 25, "limite_recuperacao": 40}
-  ]
+  "device_id": "esp32-irrigacao-01",
+  "msg_id": "12-3456",
+  "timestamp": "2026-09-23T15:30:00.000Z",
+  "ts_ms": 1790177400000,
+  "vaso_id": 1,
+  "umidade": 42.7,
+  "leitura_mv": 1893,
+  "sensor_ok": true,
+  "limite_seco": 35,
+  "limite_retorno": 55,
+  "habilitado": true,
+  "bomba_ligada": false,
+  "boia": "normal",
+  "estado": "ocioso"
 }
 ```
 
-## Last Will
+`umidade` é omitido quando `sensor_ok` é `false`. `estado`: `ocioso`, `pendente`, `regando`, `estabilizando`, `falha`, `desabilitado`.
 
-Ao conectar, o ESP32 registra um LWT em `microclima/irrigacao/estado` com `{"online": false}` (retain). Assim o Grafana consegue alertar quando o dispositivo some.
+## `reservatorio/nivel`
 
-## Tópicos que o ESP32 NÃO assina
+```json
+{"device_id":"esp32-irrigacao-01","msg_id":"12-3457","timestamp":"...","ts_ms":1790177400000,"boia":"normal","nivel_baixo":false}
+```
 
-Por decisão de projeto, o ESP32 não assina tópicos de comando no MVP. O controle remoto das bombas fica fora do escopo. A configuração é feita apenas pela página web local.
+## `autonomia`
 
-## Segurança
+```json
+{
+  "device_id": "esp32-irrigacao-01", "msg_id": "12-3458", "timestamp": "...", "ts_ms": 1790177400000,
+  "disponivel": true,
+  "dias_restantes": 10.5,
+  "agua_util_ml": 3725,
+  "consumo_medio_diario_ml": 310.2,
+  "consumo_hoje_ml": 75.5,
+  "dias_historico": 3,
+  "acionamentos_sem_vazao": 0,
+  "motivo": "estimativa"
+}
+```
 
-- Porta 8883 (MQTT sobre TLS). A porta 1883 não é exposta na VPS.
-- Autenticação por usuário e senha no Mosquitto.
-- ACL: o usuário do ESP32 só pode publicar em `microclima/irrigacao/#`. O usuário do Telegraf só pode assinar.
+Sem dados suficientes: `"disponivel": false`, sem `dias_restantes`, e `motivo` começa com `"dados insuficientes: ..."` (vazão não calibrada, volume não informado, histórico curto ou nenhum consumo no período). Com a boia baixa: `disponivel: true`, `dias_restantes: 0`, `motivo: "reservatorio em nivel baixo"`.
+
+## `eventos`
+
+```json
+{
+  "device_id": "esp32-irrigacao-01",
+  "msg_id": "12-3460",
+  "vaso_id": 1,
+  "timestamp": "2026-09-23T15:31:00.000Z",
+  "ts_ms": 1790177460000,
+  "evento": "bomba_acionada",
+  "duracao_ms": 3000,
+  "vazao_ml_s": 8.5,
+  "consumo_estimado_ml": 25.5,
+  "umidade": 33.1
+}
+```
+
+| `evento` | `vaso_id` | Campos extras | Significado |
+|---|---|---|---|
+| `bomba_acionada` | sim | `duracao_ms`, `vazao_ml_s`, `consumo_estimado_ml`, `umidade` (no início) | pulso concluído |
+| `bomba_interrompida` | sim | idem | pulso cortado (boia, sensor, vaso desabilitado) |
+| `ciclo_iniciado` | sim | `umidade` | umidade caiu abaixo do limite seco |
+| `ciclo_concluido` | sim | `umidade`, `pulsos` | voltou ao limite de recuperação |
+| `falha_sem_resposta` | sim | `umidade`, `pulsos` | pulsos máximos sem recuperar; vaso bloqueado |
+| `falha_liberada` | sim | `umidade` | fim da pausa após falha |
+| `sensor_falha` / `sensor_recuperado` | sim | `umidade` | leitura fora da faixa elétrica válida |
+| `boia_baixa` / `boia_normal` | — | — | mudança confirmada da boia |
+| `teste_bomba` | sim | `duracao_ms`, `vazao_ml_s`, `consumo_estimado_ml` | acionamento manual (calibração) |
+| `volume_informado` / `reposicao_agua` | — | `volume_ml` | informado pela página |
+| `config_alterada` | — | — | parâmetros gravados na NVS |
+| `inicializacao` | — | — | boot |
+| `mqtt_reconectado` | — | — | nova conexão após queda |
+
+`consumo_estimado_ml` é omitido se a vazão da bomba ainda não foi calibrada.
+
+## `estado` (retido)
+
+```json
+{
+  "device_id": "esp32-irrigacao-01", "timestamp": "...", "online": true, "firmware": "0.1.0",
+  "boot": 12, "uptime_s": 3600, "rssi": -61, "ip": "192.168.0.50",
+  "fila_bytes": 0, "fila_descartes": 0, "rtc_presente": true, "ntp_sincronizado": true,
+  "boia": "normal", "bomba_ativa": 0, "num_vasos": 4, "heap_livre": 181000
+}
+```
+
+*Last Will* (publicada pelo broker quando a conexão cai sem aviso): `{"device_id":"esp32-irrigacao-01","online":false}`.
+
+## `config` (retido)
+
+Espelho da configuração atual (sem senhas), para consulta com `mosquitto_sub`. Não é gravado no InfluxDB e **não** é lido pelo ESP32.
+
+## Como observar ao vivo
+
+```bash
+# na VPS, dentro da rede do Docker, com o usuário somente-leitura
+docker compose exec mosquitto mosquitto_sub -h localhost -p 1883 \
+  -u telegraf -P '<TELEGRAF_MQTT_SENHA>' -t 'microclima/irrigacao/#' -v
+```

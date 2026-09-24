@@ -4,17 +4,18 @@
 .piolibdeps/
 .vscode/
 firmware/**/include/secrets.h
+firmware/**/data/ca.pem
 
-# Infraestrutura
+# Segredos e dados gerados na VPS
 infraestrutura/.env
+infraestrutura/mosquitto/passwd
+infraestrutura/mosquitto/certs/*.pem
+infraestrutura/mosquitto/certs/*.novo
 infraestrutura/mosquitto/data/
 infraestrutura/mosquitto/log/
-infraestrutura/mosquitto/certs/
-infraestrutura/mosquitto/config/passwd
-infraestrutura/influxdb/data/
-infraestrutura/grafana/data/
 
 # Sistema
 .DS_Store
 Thumbs.db
 *.log
+*.swp

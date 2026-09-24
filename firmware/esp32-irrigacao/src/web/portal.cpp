@@ -1,0 +1,408 @@
+#include "portal.h"
+
+#include <Arduino.h>
+#include <ArduinoJson.h>
+#include <LittleFS.h>
+#include <WebServer.h>
+#include <WiFi.h>
+#include <cmath>
+#include <limits>
+#include <type_traits>
+#include "app_state.h"
+#include "mqtt/telemetria.h"
+#include "rtc/relogio.h"
+#include "storage/nvs_config.h"
+#include "storage/validacao.h"
+
+namespace mc {
+namespace portal {
+
+namespace {
+
+WebServer s_srv(80);
+ConfigRede* s_rede = nullptr;
+bool s_reiniciar = false;
+uint32_t s_reiniciar_em = 0;
+
+bool autenticar() {
+    if (s_srv.authenticate("admin", s_rede->admin_senha)) return true;
+    s_srv.requestAuthentication(BASIC_AUTH, "microclima");
+    return false;
+}
+
+void responder(int codigo, const JsonDocument& doc) {
+    String out;
+    serializeJson(doc, out);
+    s_srv.send(codigo, "application/json", out);
+}
+
+void erro(int codigo, const char* msg) {
+    JsonDocument doc;
+    doc["erros"].to<JsonArray>().add(msg);
+    responder(codigo, doc);
+}
+
+bool ler_corpo(JsonDocument& doc) {
+    if (!s_srv.hasArg("plain")) { erro(400, "corpo JSON ausente"); return false; }
+    const DeserializationError e = deserializeJson(doc, s_srv.arg("plain"));
+    if (e) { erro(400, "JSON invalido"); return false; }
+    return true;
+}
+
+// Lê um campo numérico opcional. Campo presente com tipo errado => erro.
+template <typename T>
+bool campo_num(JsonVariantConst o, const char* chave, T& destino, JsonArray erros) {
+    JsonVariantConst v = o[chave];
+    if (v.isNull()) return true;
+    if (!v.is<float>() && !v.is<long>()) {
+        String m = String(chave) + " deve ser numerico";
+        erros.add(m);
+        return false;
+    }
+    const double d = v.as<double>();
+    if (std::isnan(d) || std::isinf(d)) { erros.add(String(chave) + " invalido"); return false; }
+    if (std::is_integral<T>::value && (d < 0 || d > (double)std::numeric_limits<T>::max())) {
+        erros.add(String(chave) + " fora da faixa");
+        return false;
+    }
+    destino = (T)d;
+    return true;
+}
+
+bool campo_bool(JsonVariantConst o, const char* chave, bool& destino, JsonArray erros) {
+    JsonVariantConst v = o[chave];
+    if (v.isNull()) return true;
+    if (!v.is<bool>()) { erros.add(String(chave) + " deve ser true/false"); return false; }
+    destino = v.as<bool>();
+    return true;
+}
+
+bool campo_str(JsonVariantConst o, const char* chave, char* destino, size_t n, JsonArray erros, bool manter_se_vazio) {
+    JsonVariantConst v = o[chave];
+    if (v.isNull()) return true;
+    if (!v.is<const char*>()) { erros.add(String(chave) + " deve ser texto"); return false; }
+    const char* s = v.as<const char*>();
+    if (manter_se_vazio && s[0] == 0) return true;
+    if (strlen(s) >= n) { erros.add(String(chave) + " muito longo"); return false; }
+    strlcpy(destino, s, n);
+    return true;
+}
+
+// ----------------------------------------------------------------------------
+void h_index() {
+    if (!autenticar()) return;
+    File f = LittleFS.open("/index.html", "r");
+    if (!f) {
+        s_srv.send(500, "text/plain",
+                   "index.html ausente no LittleFS. Rode: pio run -t uploadfs");
+        return;
+    }
+    s_srv.streamFile(f, "text/html");
+    f.close();
+}
+
+void h_status() {
+    if (!autenticar()) return;
+    Estado c;
+    {
+        Trava t;
+        c = g_estado;
+    }
+    JsonDocument doc;
+    doc["firmware"] = MC_FIRMWARE_VERSAO;
+    doc["num_vasos"] = NUM_VASOS;
+    doc["uptime_s"] = (uint32_t)(millis() / 1000);
+    doc["boia"] = c.boia_baixa ? "baixo" : "normal";
+    doc["bomba_ativa"] = c.bomba_ativa >= 0 ? c.bomba_ativa + 1 : 0;
+    doc["teste_bomba_ativo"] = c.teste_bomba_ativo;
+
+    JsonArray vasos = doc["vasos"].to<JsonArray>();
+    for (uint8_t i = 0; i < NUM_VASOS; ++i) {
+        JsonObject o = vasos.add<JsonObject>();
+        o["vaso_id"] = c.vasos[i].vaso_id;
+        if (c.leitura[i].valida) o["umidade"] = c.leitura[i].umidade;
+        else o["umidade"] = nullptr;
+        o["leitura_mv"] = c.leitura[i].mv;
+        o["sensor_ok"] = c.leitura[i].valida;
+        o["estado"] = nome_estado(c.leitura[i].estado);
+        o["habilitado"] = c.vasos[i].habilitado;
+        o["bomba_ligada"] = c.bomba_ativa == (int8_t)i;
+    }
+
+    bool vazoes_ok = true;
+    for (uint8_t i = 0; i < NUM_VASOS; ++i)
+        if (c.vasos[i].habilitado && c.vasos[i].vazao_ml_s <= 0) vazoes_ok = false;
+    Autonomia a(c.autonomia);
+    const ResultadoAutonomia r = a.calcular(c.global.reserva_ml, c.boia_baixa, vazoes_ok);
+    JsonObject au = doc["autonomia"].to<JsonObject>();
+    au["disponivel"] = r.disponivel;
+    if (r.disponivel) au["dias_restantes"] = r.dias_restantes;
+    if (r.agua_util_ml >= 0) au["agua_util_ml"] = r.agua_util_ml;
+    if (r.consumo_medio_dia_ml >= 0) au["consumo_medio_diario_ml"] = r.consumo_medio_dia_ml;
+    au["consumo_hoje_ml"] = c.autonomia.consumo_dia_atual_ml;
+    au["dias_historico"] = r.dias_historico;
+    au["dias_minimos"] = AUTONOMIA_DIAS_MINIMOS;
+    au["motivo"] = r.motivo;
+    if (c.autonomia.volume_ref_ml >= 0) au["volume_referencia_ml"] = c.autonomia.volume_ref_ml;
+    au["consumido_desde_referencia_ml"] = c.autonomia.consumido_ml;
+    au["acionamentos_sem_vazao"] = c.autonomia.acionamentos_sem_vazao;
+
+    JsonObject rede = doc["rede"].to<JsonObject>();
+    rede["wifi_ok"] = c.wifi_ok;
+    rede["ap_ativo"] = c.ap_ativo;
+    rede["mqtt_ok"] = c.mqtt_ok;
+    rede["rssi"] = c.rssi;
+    rede["ip"] = WiFi.localIP().toString();
+
+    JsonObject fila = doc["fila"].to<JsonObject>();
+    fila["bytes_pendentes"] = c.fila_bytes;
+    fila["mensagens_descartadas"] = c.fila_descartes;
+
+    JsonObject rel = doc["relogio"].to<JsonObject>();
+    rel["valido"] = c.relogio_valido;
+    rel["rtc_presente"] = c.rtc_presente;
+    rel["ntp_sincronizado"] = c.ntp_sincronizado;
+    if (c.relogio_valido) {
+        char iso[32];
+        relogio::formatar_iso(relogio::agora_ms(), iso, sizeof iso);
+        rel["agora"] = iso;
+    }
+    responder(200, doc);
+}
+
+void h_get_config() {
+    if (!autenticar()) return;
+    Estado c;
+    {
+        Trava t;
+        c = g_estado;
+    }
+    JsonDocument doc;
+    JsonArray vasos = doc["vasos"].to<JsonArray>();
+    for (uint8_t i = 0; i < NUM_VASOS; ++i) {
+        const ConfigVaso& v = c.vasos[i];
+        JsonObject o = vasos.add<JsonObject>();
+        o["vaso_id"] = v.vaso_id;
+        o["limite_seco"] = v.limite_seco;
+        o["limite_retorno"] = v.limite_retorno;
+        o["tempo_maximo_bomba_ms"] = v.tempo_maximo_bomba_ms;
+        o["habilitado"] = v.habilitado;
+        o["vazao_ml_s"] = v.vazao_ml_s;
+        o["cal_seco_mv"] = v.cal_seco_mv;
+        o["cal_molhado_mv"] = v.cal_molhado_mv;
+    }
+    JsonObject g = doc["global"].to<JsonObject>();
+    g["pulso_ms"] = c.global.pulso_ms;
+    g["estabilizacao_ms"] = c.global.estabilizacao_ms;
+    g["max_pulsos_ciclo"] = c.global.max_pulsos_ciclo;
+    g["pausa_falha_ms"] = c.global.pausa_falha_ms;
+    g["intervalo_telemetria_s"] = c.global.intervalo_telemetria_s;
+    g["intervalo_offline_s"] = c.global.intervalo_offline_s;
+    g["reserva_ml"] = c.global.reserva_ml;
+    doc["limites"]["tempo_bomba_absoluto_max_ms"] = TEMPO_BOMBA_ABSOLUTO_MAX_MS;
+    responder(200, doc);
+}
+
+void h_post_config() {
+    if (!autenticar()) return;
+    JsonDocument in;
+    if (!ler_corpo(in)) return;
+
+    ConfigVaso vasos[MAX_VASOS];
+    ConfigGlobal g;
+    {
+        Trava t;
+        for (uint8_t i = 0; i < MAX_VASOS; ++i) vasos[i] = g_estado.vasos[i];
+        g = g_estado.global;
+    }
+
+    JsonDocument res;
+    JsonArray erros = res["erros"].to<JsonArray>();
+    bool vaso_alterado[MAX_VASOS] = {false};
+
+    for (JsonVariantConst ov : in["vasos"].as<JsonArrayConst>()) {
+        const int id = ov["vaso_id"] | 0;
+        if (id < 1 || id > NUM_VASOS) { erros.add("vaso_id invalido"); continue; }
+        ConfigVaso& v = vasos[id - 1];
+        campo_num(ov, "limite_seco", v.limite_seco, erros);
+        campo_num(ov, "limite_retorno", v.limite_retorno, erros);
+        campo_num(ov, "tempo_maximo_bomba_ms", v.tempo_maximo_bomba_ms, erros);
+        campo_bool(ov, "habilitado", v.habilitado, erros);
+        campo_num(ov, "vazao_ml_s", v.vazao_ml_s, erros);
+        campo_num(ov, "cal_seco_mv", v.cal_seco_mv, erros);
+        campo_num(ov, "cal_molhado_mv", v.cal_molhado_mv, erros);
+        const ErroValidacao e = validar_vaso(v);
+        if (!e.ok()) erros.add(e.msg);
+        vaso_alterado[id - 1] = true;
+    }
+
+    bool global_alterado = false;
+    JsonVariantConst og = in["global"];
+    if (!og.isNull()) {
+        campo_num(og, "pulso_ms", g.pulso_ms, erros);
+        campo_num(og, "estabilizacao_ms", g.estabilizacao_ms, erros);
+        campo_num(og, "max_pulsos_ciclo", g.max_pulsos_ciclo, erros);
+        campo_num(og, "pausa_falha_ms", g.pausa_falha_ms, erros);
+        campo_num(og, "intervalo_telemetria_s", g.intervalo_telemetria_s, erros);
+        campo_num(og, "intervalo_offline_s", g.intervalo_offline_s, erros);
+        campo_num(og, "reserva_ml", g.reserva_ml, erros);
+        const ErroValidacao e = validar_global(g);
+        if (!e.ok()) erros.add(e.msg);
+        global_alterado = true;
+    }
+
+    if (erros.size() > 0) { responder(400, res); return; }  // nada é gravado
+
+    bool ok = true;
+    for (uint8_t i = 0; i < NUM_VASOS; ++i)
+        if (vaso_alterado[i]) ok &= nvs::salvar_vaso(i, vasos[i]);
+    if (global_alterado) ok &= nvs::salvar_global(g);
+    {
+        Trava t;
+        for (uint8_t i = 0; i < MAX_VASOS; ++i) g_estado.vasos[i] = vasos[i];
+        g_estado.global = g;
+    }
+    Evento e;
+    e.tipo = TipoEvento::ConfigAlterada;
+    emitir_evento(e);
+    telemetria::marcar_config_alterada();
+    if (!ok) { erro(500, "falha ao gravar na NVS"); return; }
+    res.clear();
+    res["ok"] = true;
+    responder(200, res);
+}
+
+void h_volume(bool reposicao) {
+    if (!autenticar()) return;
+    JsonDocument in;
+    if (!ler_corpo(in)) return;
+    const char* chave = reposicao ? "adicionado_ml" : "volume_ml";
+    JsonVariantConst v = in[chave];
+    if (!v.is<float>() && !v.is<long>()) { erro(400, reposicao ? "adicionado_ml obrigatorio" : "volume_ml obrigatorio"); return; }
+    const float ml = v.as<float>();
+    const ErroValidacao ev = validar_volume(ml);
+    if (!ev.ok() || (reposicao && ml <= 0)) { erro(400, ev.ok() ? "adicionado_ml deve ser maior que zero" : ev.msg); return; }
+    DadosAutonomia copia;
+    {
+        Trava t;
+        Autonomia a(g_estado.autonomia);
+        if (reposicao) a.registrar_reposicao(ml);
+        else a.informar_volume(ml);
+        copia = g_estado.autonomia;
+    }
+    nvs::salvar_autonomia(copia);  // grava já: é informação do usuário
+    Evento e;
+    e.tipo = reposicao ? TipoEvento::ReposicaoAgua : TipoEvento::VolumeInformado;
+    e.volume_ml = ml;
+    emitir_evento(e);
+    JsonDocument res;
+    res["ok"] = true;
+    res["volume_referencia_ml"] = copia.volume_ref_ml;
+    responder(200, res);
+}
+
+void h_teste_bomba() {
+    if (!autenticar()) return;
+    JsonDocument in;
+    if (!ler_corpo(in)) return;
+    const int id = in["vaso_id"] | 0;
+    const long dur = in["duracao_ms"] | 0L;
+    if (id < 1 || id > NUM_VASOS) { erro(400, "vaso_id invalido"); return; }
+    if (dur < 200 || dur > (long)TEMPO_BOMBA_ABSOLUTO_MAX_MS) { erro(400, "duracao_ms fora da faixa"); return; }
+    bool boia_baixa, ocupado;
+    uint32_t teto;
+    {
+        Trava t;
+        boia_baixa = g_estado.boia_baixa;
+        ocupado = g_estado.bomba_ativa >= 0 || g_estado.teste_bomba_ativo;
+        teto = g_estado.vasos[id - 1].tempo_maximo_bomba_ms;
+    }
+    if (boia_baixa) { erro(409, "boia em nivel baixo: bombas bloqueadas"); return; }
+    if (ocupado) { erro(409, "outra bomba esta ligada; tente em instantes"); return; }
+    Comando c;
+    c.tipo = Comando::Tipo::TesteBomba;
+    c.vaso_idx = (uint8_t)(id - 1);
+    c.duracao_ms = (uint32_t)dur;
+    if (xQueueSend(g_fila_comandos, &c, 0) != pdTRUE) { erro(503, "fila de comandos cheia"); return; }
+    JsonDocument res;
+    res["ok"] = true;
+    res["duracao_ms"] = (uint32_t)dur < teto ? (uint32_t)dur : teto;  // limitado ao teto do vaso
+    responder(200, res);
+}
+
+void h_get_rede() {
+    if (!autenticar()) return;
+    JsonDocument doc;
+    doc["wifi_ssid"] = s_rede->wifi_ssid;
+    doc["mqtt_host"] = s_rede->mqtt_host;
+    doc["mqtt_porta"] = s_rede->mqtt_porta;
+    doc["mqtt_tls"] = s_rede->mqtt_tls;
+    doc["mqtt_usuario"] = s_rede->mqtt_usuario;
+    doc["device_id"] = s_rede->device_id;
+    doc["ca_presente"] = LittleFS.exists("/ca.pem");
+    responder(200, doc);
+}
+
+void h_post_rede() {
+    if (!autenticar()) return;
+    JsonDocument in;
+    if (!ler_corpo(in)) return;
+    ConfigRede r = *s_rede;
+    JsonDocument res;
+    JsonArray erros = res["erros"].to<JsonArray>();
+    campo_str(in, "wifi_ssid", r.wifi_ssid, sizeof r.wifi_ssid, erros, false);
+    campo_str(in, "wifi_senha", r.wifi_senha, sizeof r.wifi_senha, erros, true);
+    campo_str(in, "mqtt_host", r.mqtt_host, sizeof r.mqtt_host, erros, false);
+    campo_num(in, "mqtt_porta", r.mqtt_porta, erros);
+    campo_bool(in, "mqtt_tls", r.mqtt_tls, erros);
+    campo_str(in, "mqtt_usuario", r.mqtt_usuario, sizeof r.mqtt_usuario, erros, false);
+    campo_str(in, "mqtt_senha", r.mqtt_senha, sizeof r.mqtt_senha, erros, true);
+    campo_str(in, "device_id", r.device_id, sizeof r.device_id, erros, false);
+    campo_str(in, "admin_senha", r.admin_senha, sizeof r.admin_senha, erros, true);
+
+    if (r.mqtt_porta == 0) erros.add("mqtt_porta invalida");
+    if (r.device_id[0] == 0) erros.add("device_id obrigatorio");
+    for (const char* p = r.device_id; *p; ++p)
+        if (!isalnum((unsigned char)*p) && *p != '-' && *p != '_') { erros.add("device_id: use apenas letras, numeros, - e _"); break; }
+    if (strlen(r.admin_senha) < 8) erros.add("admin_senha deve ter ao menos 8 caracteres");
+    if (strlen(r.wifi_senha) > 0 && strlen(r.wifi_senha) < 8) erros.add("wifi_senha deve ter ao menos 8 caracteres");
+    if (erros.size() > 0) { responder(400, res); return; }
+
+    if (!nvs::salvar_rede(r)) { erro(500, "falha ao gravar na NVS"); return; }
+    *s_rede = r;
+    res.clear();
+    res["ok"] = true;
+    res["mensagem"] = "configuracao gravada; reiniciando em 2 s";
+    responder(200, res);
+    s_reiniciar = true;
+    s_reiniciar_em = millis() + 2000;
+}
+
+}  // namespace
+
+void iniciar(ConfigRede& rede) {
+    s_rede = &rede;
+    s_srv.on("/", HTTP_GET, h_index);
+    s_srv.on("/api/status", HTTP_GET, h_status);
+    s_srv.on("/api/config", HTTP_GET, h_get_config);
+    s_srv.on("/api/config", HTTP_POST, h_post_config);
+    s_srv.on("/api/reservatorio/volume", HTTP_POST, [] { h_volume(false); });
+    s_srv.on("/api/reservatorio/reposicao", HTTP_POST, [] { h_volume(true); });
+    s_srv.on("/api/bomba/teste", HTTP_POST, h_teste_bomba);
+    s_srv.on("/api/rede", HTTP_GET, h_get_rede);
+    s_srv.on("/api/rede", HTTP_POST, h_post_rede);
+    s_srv.onNotFound([] { s_srv.send(404, "text/plain", "nao encontrado"); });
+    s_srv.begin();
+}
+
+void manter() {
+    s_srv.handleClient();
+    if (s_reiniciar && (int32_t)(millis() - s_reiniciar_em) >= 0) {
+        Serial.println(F("[portal] reiniciando para aplicar a configuracao de rede"));
+        delay(100);
+        ESP.restart();
+    }
+}
+
+}  // namespace portal
+}  // namespace mc

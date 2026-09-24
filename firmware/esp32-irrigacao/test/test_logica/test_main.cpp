@@ -1,0 +1,292 @@
+// Testes da lógica pura (rodam no PC): pio test -e native
+#include <unity.h>
+#include <cmath>
+#include "sensors/soil_calc.h"
+#include "irrigation/irrigation_logic.h"
+#include "autonomy/autonomy_calc.h"
+#include "storage/validacao.h"
+
+using namespace mc;
+
+static ConfigVaso cfg[MAX_VASOS];
+static ConfigGlobal g;
+
+static EntradasControle entradas(float u0, float u1 = 60, float u2 = 60, float u3 = 60, bool boia_baixa = false) {
+    EntradasControle in;
+    in.umidade[0] = u0; in.umidade[1] = u1; in.umidade[2] = u2; in.umidade[3] = u3;
+    in.boia_baixa = boia_baixa;
+    return in;
+}
+
+static bool tem_evento(const SaidaControle& s, TipoEvento t, uint8_t vaso = 0) {
+    for (uint8_t i = 0; i < s.n_eventos; ++i)
+        if (s.eventos[i].tipo == t && (vaso == 0 || s.eventos[i].vaso_id == vaso)) return true;
+    return false;
+}
+
+void setUp() {
+    for (uint8_t i = 0; i < MAX_VASOS; ++i) {
+        cfg[i] = ConfigVaso{};
+        cfg[i].vaso_id = i + 1;
+        cfg[i].vazao_ml_s = 8.5f;
+    }
+    g = ConfigGlobal{};
+    g.pulso_ms = 3000;
+    g.estabilizacao_ms = 60000;
+    g.max_pulsos_ciclo = 3;
+}
+void tearDown() {}
+
+// ---------------- sensor ----------------
+void test_conversao_limites() {
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, converter_leitura(2600, 2600, 1100).umidade);
+    TEST_ASSERT_EQUAL_FLOAT(100.0f, converter_leitura(1100, 2600, 1100).umidade);
+    TEST_ASSERT_EQUAL_FLOAT(50.0f, converter_leitura(1850, 2600, 1100).umidade);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, converter_leitura(2900, 2600, 1100).umidade);  // mais seco que o ar: satura
+}
+void test_conversao_sensor_desconectado() {
+    TEST_ASSERT_FALSE(converter_leitura(40, 2600, 1100).valida);
+    TEST_ASSERT_FALSE(converter_leitura(3290, 2600, 1100).valida);
+    TEST_ASSERT_TRUE(std::isnan(converter_leitura(40, 2600, 1100).umidade));
+}
+void test_conversao_calibracao_invalida() {
+    TEST_ASSERT_FALSE(converter_leitura(1500, 1200, 1100).valida);
+}
+void test_mediana_ignora_picos() {
+    uint16_t a[] = {1500, 1510, 3300, 1490, 0, 1505, 1502};
+    TEST_ASSERT_EQUAL_UINT16(1502, mediana(a, 7));
+}
+void test_debounce_boia() {
+    Debounce d(2000, true);  // começa "baixo" por segurança
+    TEST_ASSERT_TRUE(d.estado());
+    d.atualizar(false, 0);
+    TEST_ASSERT_FALSE(d.atualizar(false, 1999));
+    TEST_ASSERT_TRUE(d.estado());
+    TEST_ASSERT_TRUE(d.atualizar(false, 2000));
+    TEST_ASSERT_FALSE(d.estado());
+    d.atualizar(true, 2100);   // oscilação curta não muda o estado
+    d.atualizar(false, 2200);
+    d.atualizar(false, 5000);
+    TEST_ASSERT_FALSE(d.estado());
+}
+
+// ---------------- irrigação ----------------
+void test_nao_rega_com_umidade_ok() {
+    ControladorIrrigacao c(4);
+    auto s = c.passo(0, entradas(60), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);
+}
+void test_liga_somente_bomba_do_vaso_seco() {
+    ControladorIrrigacao c(4);
+    auto s = c.passo(0, entradas(60, 20, 60, 60), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(1, s.bomba_ligada);
+    TEST_ASSERT_TRUE(s.bomba_iniciada_agora);
+    TEST_ASSERT_EQUAL_UINT32(3000, s.duracao_alvo_ms);
+    TEST_ASSERT_TRUE(tem_evento(s, TipoEvento::CicloIniciado, 2));
+}
+void test_respeita_tempo_maximo_do_vaso() {
+    cfg[0].tempo_maximo_bomba_ms = 1200;
+    ControladorIrrigacao c(4);
+    auto s = c.passo(0, entradas(10), cfg, g);
+    TEST_ASSERT_EQUAL_UINT32(1200, s.duracao_alvo_ms);
+    s = c.passo(1000, entradas(10), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
+    s = c.passo(1200, entradas(10), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);
+    TEST_ASSERT_TRUE(tem_evento(s, TipoEvento::BombaAcionada, 1));
+    TEST_ASSERT_EQUAL_UINT32(1200, s.eventos[0].duracao_ms);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 10.2f, s.eventos[0].consumo_ml);  // 8.5 mL/s * 1.2 s
+}
+void test_uma_bomba_por_vez() {
+    ControladorIrrigacao c(4);
+    auto s = c.passo(0, entradas(10, 10, 10, 10), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
+    for (uint32_t t = 200; t < 3000; t += 200) {
+        s = c.passo(t, entradas(10, 10, 10, 10), cfg, g);
+        TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
+    }
+    s = c.passo(3000, entradas(10, 10, 10, 10), cfg, g);  // termina vaso 1 e passa para o vaso 2
+    TEST_ASSERT_EQUAL_INT8(1, s.bomba_ligada);
+    TEST_ASSERT_EQUAL(EstadoVaso::Estabilizando, c.estado(0));
+    TEST_ASSERT_EQUAL(EstadoVaso::Pendente, c.estado(2));
+}
+void test_boia_baixa_bloqueia_e_interrompe() {
+    ControladorIrrigacao c(4);
+    auto s = c.passo(0, entradas(10, 60, 60, 60, true), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);
+    s = c.passo(200, entradas(10), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
+    s = c.passo(1000, entradas(10, 60, 60, 60, true), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);
+    TEST_ASSERT_TRUE(tem_evento(s, TipoEvento::BombaInterrompida, 1));
+    TEST_ASSERT_EQUAL_UINT32(800, s.eventos[0].duracao_ms);
+}
+void test_histerese_e_ciclo_concluido() {
+    ControladorIrrigacao c(1);
+    c.passo(0, entradas(30), cfg, g);           // < 35: rega
+    c.passo(3000, entradas(40), cfg, g);        // fim do pulso
+    auto s = c.passo(30000, entradas(45), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);  // ainda estabilizando
+    s = c.passo(63000, entradas(50), cfg, g);    // 50 < 55 (retorno): novo pulso mesmo acima do limite seco
+    TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
+    c.passo(66000, entradas(56), cfg, g);
+    s = c.passo(126000, entradas(56), cfg, g);
+    TEST_ASSERT_TRUE(tem_evento(s, TipoEvento::CicloConcluido, 1));
+    TEST_ASSERT_EQUAL(EstadoVaso::Ocioso, c.estado(0));
+}
+void test_falha_sem_resposta_bloqueia_vaso() {
+    ControladorIrrigacao c(1);
+    uint32_t t = 0;
+    SaidaControle s;
+    for (int pulso = 0; pulso < 3; ++pulso) {
+        s = c.passo(t, entradas(10), cfg, g);
+        TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
+        t += 3000; c.passo(t, entradas(10), cfg, g);
+        t += 60000; s = c.passo(t, entradas(10), cfg, g);
+    }
+    TEST_ASSERT_TRUE(tem_evento(s, TipoEvento::FalhaSemResposta, 1));
+    TEST_ASSERT_EQUAL(EstadoVaso::Falha, c.estado(0));
+    s = c.passo(t + 1000, entradas(10), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);
+    s = c.passo(t + g.pausa_falha_ms, entradas(10), cfg, g);
+    TEST_ASSERT_TRUE(tem_evento(s, TipoEvento::FalhaLiberada, 1));
+}
+void test_sensor_invalido_nao_rega() {
+    ControladorIrrigacao c(1);
+    auto s = c.passo(0, entradas(NAN), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);
+    s = c.passo(200, entradas(10), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
+    s = c.passo(400, entradas(NAN), cfg, g);     // sensor caiu durante a rega
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);
+    TEST_ASSERT_TRUE(tem_evento(s, TipoEvento::BombaInterrompida, 1));
+}
+void test_vaso_desabilitado() {
+    cfg[0].habilitado = false;
+    ControladorIrrigacao c(1);
+    auto s = c.passo(0, entradas(5), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);
+    TEST_ASSERT_EQUAL(EstadoVaso::Desabilitado, c.estado(0));
+}
+void test_millis_overflow() {
+    ControladorIrrigacao c(1);
+    const uint32_t t0 = 0xFFFFFF00u;
+    c.passo(t0, entradas(10), cfg, g);
+    auto s = c.passo(t0 + 1000, entradas(10), cfg, g);  // passa por zero
+    TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
+    s = c.passo(t0 + 3000, entradas(10), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(-1, s.bomba_ligada);
+}
+
+// ---------------- autonomia ----------------
+void test_autonomia_sem_volume() {
+    DadosAutonomia d; Autonomia a(d);
+    auto r = a.calcular(0, false, true);
+    TEST_ASSERT_FALSE(r.disponivel);
+}
+void test_autonomia_historico_curto() {
+    DadosAutonomia d; Autonomia a(d);
+    a.informar_volume(5000);
+    a.atualizar_dia(100);
+    a.registrar_acionamento(10000, 10);  // 100 mL
+    a.atualizar_dia(101);                // dia 100 era parcial: não entra
+    auto r = a.calcular(0, false, true);
+    TEST_ASSERT_FALSE(r.disponivel);
+    TEST_ASSERT_EQUAL_UINT8(0, r.dias_historico);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 4900.0f, r.agua_util_ml);
+}
+void test_autonomia_estimativa() {
+    DadosAutonomia d; Autonomia a(d);
+    a.informar_volume(3000);
+    a.atualizar_dia(100);
+    a.atualizar_dia(101);                            // 101 completo a partir daqui
+    a.registrar_acionamento(20000, 10);              // 200 mL
+    a.atualizar_dia(102);
+    a.registrar_acionamento(10000, 10);              // 100 mL
+    a.atualizar_dia(103);
+    auto r = a.calcular(300, false, true);
+    TEST_ASSERT_TRUE(r.disponivel);
+    TEST_ASSERT_EQUAL_UINT8(2, r.dias_historico);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 150.0f, r.consumo_medio_dia_ml);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 2400.0f, r.agua_util_ml);  // 3000 - 300 - 300 reserva
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 16.0f, r.dias_restantes);
+}
+void test_autonomia_vazao_nao_calibrada() {
+    DadosAutonomia d; Autonomia a(d);
+    a.registrar_acionamento(1000, 0);
+    TEST_ASSERT_EQUAL_UINT32(1, d.acionamentos_sem_vazao);
+    auto r = a.calcular(0, false, false);
+    TEST_ASSERT_FALSE(r.disponivel);
+}
+void test_autonomia_boia_baixa_zera() {
+    DadosAutonomia d; Autonomia a(d);
+    a.informar_volume(3000);
+    auto r = a.calcular(0, true, true);
+    TEST_ASSERT_TRUE(r.disponivel);
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, r.dias_restantes);
+}
+void test_autonomia_reposicao() {
+    DadosAutonomia d; Autonomia a(d);
+    a.informar_volume(2000);
+    a.registrar_acionamento(50000, 10);  // 500 mL
+    a.registrar_reposicao(1000);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 2500.0f, d.volume_ref_ml);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, d.consumido_ml);
+}
+void test_autonomia_lacuna_de_dias() {
+    DadosAutonomia d; Autonomia a(d);
+    a.atualizar_dia(100);
+    a.atualizar_dia(101);
+    a.atualizar_dia(105);  // aparelho desligado de 102 a 104: dia 101 entra, 105 é parcial
+    TEST_ASSERT_EQUAL_UINT8(1, d.n_dias);
+    TEST_ASSERT_TRUE(d.dia_atual_parcial);
+}
+
+// ---------------- validação ----------------
+void test_validacao_vaso() {
+    ConfigVaso c; c.vaso_id = 1;
+    TEST_ASSERT_TRUE(validar_vaso(c).ok());
+    c.limite_retorno = c.limite_seco + 1;
+    TEST_ASSERT_FALSE(validar_vaso(c).ok());
+    c = ConfigVaso{}; c.tempo_maximo_bomba_ms = 60000;
+    TEST_ASSERT_FALSE(validar_vaso(c).ok());
+    c = ConfigVaso{}; c.limite_seco = NAN;
+    TEST_ASSERT_FALSE(validar_vaso(c).ok());
+    c = ConfigVaso{}; c.vaso_id = 5;
+    TEST_ASSERT_FALSE(validar_vaso(c).ok());
+}
+void test_validacao_global() {
+    ConfigGlobal gg;
+    TEST_ASSERT_TRUE(validar_global(gg).ok());
+    gg.estabilizacao_ms = 1000;
+    TEST_ASSERT_FALSE(validar_global(gg).ok());
+}
+
+int main(int, char**) {
+    UNITY_BEGIN();
+    RUN_TEST(test_conversao_limites);
+    RUN_TEST(test_conversao_sensor_desconectado);
+    RUN_TEST(test_conversao_calibracao_invalida);
+    RUN_TEST(test_mediana_ignora_picos);
+    RUN_TEST(test_debounce_boia);
+    RUN_TEST(test_nao_rega_com_umidade_ok);
+    RUN_TEST(test_liga_somente_bomba_do_vaso_seco);
+    RUN_TEST(test_respeita_tempo_maximo_do_vaso);
+    RUN_TEST(test_uma_bomba_por_vez);
+    RUN_TEST(test_boia_baixa_bloqueia_e_interrompe);
+    RUN_TEST(test_histerese_e_ciclo_concluido);
+    RUN_TEST(test_falha_sem_resposta_bloqueia_vaso);
+    RUN_TEST(test_sensor_invalido_nao_rega);
+    RUN_TEST(test_vaso_desabilitado);
+    RUN_TEST(test_millis_overflow);
+    RUN_TEST(test_autonomia_sem_volume);
+    RUN_TEST(test_autonomia_historico_curto);
+    RUN_TEST(test_autonomia_estimativa);
+    RUN_TEST(test_autonomia_vazao_nao_calibrada);
+    RUN_TEST(test_autonomia_boia_baixa_zera);
+    RUN_TEST(test_autonomia_reposicao);
+    RUN_TEST(test_autonomia_lacuna_de_dias);
+    RUN_TEST(test_validacao_vaso);
+    RUN_TEST(test_validacao_global);
+    return UNITY_END();
+}

@@ -3,123 +3,93 @@
 ## Visão geral
 
 ```text
-┌──────────────────────────────────────────────────────┐
-│                        ESP32                         │
-│                                                      │
-│  4x sensor capacitivo ──► ADC ──┐                    │
-│  boia do reservatório ──► GPIO ─┤                    │
-│                                 ▼                    │
-│                        Controle de irrigação         │
-│                       (limites por vaso, pulsos,     │
-│                        bloqueio por nível baixo)     │
-│                                 │                    │
-│                                 ├──► 4x módulo relé ──► bombas
-│                                 │                    │
-│   NVS (config) ◄────────────────┤                    │
-│   LittleFS (fila offline) ◄─────┤                    │
-│   RTC DS3231 (hora) ◄───────────┤                    │
-│   Página web local ◄────────────┤                    │
-│                                 ▼                    │
-│                       Cliente MQTT (TLS)             │
-└─────────────────────────────────┬────────────────────┘
-                                  │ Wi-Fi
-                                  ▼
-┌──────────────────────────────────────────────────────┐
-│                  VPS Hetzner (Docker)                │
-│                                                      │
-│  Mosquitto ──► Telegraf ──► InfluxDB ──► Grafana     │
-│  (broker)     (consumer)   (séries)    (painéis,     │
-│                                         alertas)     │
-└──────────────────────────────────────────────────────┘
+┌───────────────────────── Casa ──────────────────────────┐        ┌──────────── VPS Hetzner (Docker) ────────────┐
+│                                                         │        │                                               │
+│  Sensor 1..4 ─┐                                         │        │  :8883 TLS                                    │
+│  Boia ────────┼─► ESP32 ──► driver ──► Bomba 1..4       │ MQTT   │  Mosquitto ──► Telegraf ──► InfluxDB          │
+│  RTC DS3231 ──┘    │  ▲                                 │ ─────► │   (ACL)        (json_v2)     (bucket)         │
+│                    │  └── página web local (:80)        │  QoS 1 │                                  │            │
+│              NVS + LittleFS                             │        │  :443 Caddy (HTTPS) ──► Grafana ◄┘            │
+└─────────────────────────────────────────────────────────┘        └───────────────────────────────────────────────┘
 ```
 
-## Princípio central: controle local
+Princípio central: **a decisão de regar é do ESP32.** A nuvem só observa. Isso mantém a irrigação funcionando sem internet e elimina o risco de um comando remoto indevido ligar uma bomba.
 
-Toda decisão de rega acontece no ESP32. A VPS recebe dados, mas não envia comandos. Isso garante que:
+## Firmware: duas tarefas
 
-- Uma queda de internet não interrompe a irrigação.
-- Uma falha na VPS não interrompe a irrigação.
-- O Grafana é apenas observação, nunca atuação.
+| Tarefa | Prioridade / núcleo | Responsabilidades | Depende de rede? |
+|---|---|---|---|
+| **controle** (`irrigation/controle.cpp`) | 5 / núcleo 1, a cada 200 ms | boia (filtro 2 s), sensores (mediana de 15 amostras a cada 2 s), máquina de estados, bombas, teste de bomba, consumo, virada de dia | **Não** |
+| **rede** (`loop()` do Arduino) | 1 / núcleo 1 | Wi-Fi, NTP→RTC, MQTT, fila offline, página web, gravação na NVS | Sim |
 
-## Ciclo de controle (por vaso)
+Elas se comunicam por:
+
+- `g_estado` protegido por mutex (`Trava`): configuração, leituras, autonomia e conectividade;
+- fila FreeRTOS de **eventos** (controle → rede);
+- fila FreeRTOS de **comandos** (página → controle; hoje só o teste de bomba).
+
+Assim, uma conexão TLS lenta ou um DNS travado na tarefa de rede nunca atrasa o desligamento de uma bomba. Além disso, cada acionamento arma um `esp_timer` que desliga o GPIO por hardware no fim do pulso, e a tarefa de controle é vigiada pelo *task watchdog* (reinicia o ESP32 se travar; no boot a primeira instrução desliga todas as bombas).
+
+## Módulos
+
+| Pasta | Arquivo | Função |
+|---|---|---|
+| `include/` | `config.h` | pinos, tetos de segurança, tamanhos |
+| | `tipos.h` | `ConfigVaso`, `ConfigGlobal`, `Evento` |
+| `sensors/` | `soil_calc.h` | **lógica pura**: mediana, conversão mV → %, detecção de falha, debounce |
+| | `sensores.cpp` | ADC1 com atenuação 11 dB, boia com pull-up |
+| `irrigation/` | `irrigation_logic.h` | **lógica pura**: máquina de estados de cada vaso |
+| | `bombas.cpp` | GPIO + `esp_timer`, uma bomba por vez |
+| | `controle.cpp` | tarefa de controle |
+| `autonomy/` | `autonomy_calc.h` | **lógica pura**: consumo, histórico diário, dias restantes |
+| `storage/` | `validacao.h` | **lógica pura**: faixas válidas de cada parâmetro |
+| | `nvs_config.cpp` | blobs versionados na NVS |
+| | `fila_offline.cpp` | fila persistente no LittleFS |
+| `rtc/` | `relogio.cpp` | DS3231 → relógio do sistema; NTP → DS3231 |
+| `mqtt/` | `cliente_mqtt.cpp` | esp-mqtt, TLS, LWT, confirmação de PUBACK |
+| | `telemetria.cpp` | payloads JSON, fila, publicação |
+| `net/` | `wifi_mgr.cpp` | estação + ponto de acesso de contingência, mDNS |
+| `web/` | `portal.cpp` + `data/index.html` | API REST e página de configuração |
+
+Os arquivos marcados como **lógica pura** não usam Arduino e são testados no PC (`pio test -e native`).
+
+## Estados de cada vaso
 
 ```text
-                ┌──────────────┐
-                │   MEDINDO    │◄────────────────────┐
-                └──────┬───────┘                     │
-                       │ umidade < limite_minimo     │
-                       │ e boia = normal             │
-                       ▼                             │
-                ┌──────────────┐                     │
-                │   REGANDO    │ bomba ligada por    │
-                │   (pulso)    │ pulso_ms            │
-                └──────┬───────┘                     │
-                       │                             │
-                       ▼                             │
-                ┌──────────────┐                     │
-                │  AGUARDANDO  │ espera_ms para a    │
-                │ DISTRIBUIÇÃO │ água se espalhar    │
-                └──────┬───────┘                     │
-                       │                             │
-          umidade ≥ limite_recuperacao ──────────────┤
-          ou tempo_total ≥ tempo_max_bomba ──────────┘
-                       │ (senão, novo pulso)
+            umidade < limite_seco
+  OCIOSO ─────────────────────────► PENDENTE ──(vez da bomba)──► REGANDO
+    ▲  ▲                               ▲                            │ fim do pulso
+    │  │ umidade ≥ limite_retorno      │ ainda seco e               ▼
+    │  └───────────────────────────── ESTABILIZANDO ◄───────────────┘
+    │                                  │ pulsos ≥ max_pulsos_ciclo
+    │         pausa_falha_ms           ▼
+    └──────────────────────────────── FALHA
+
+  Boia baixa: bomba cortada, PENDENTE/ESTABILIZANDO voltam a OCIOSO.
+  Sensor inválido: nunca inicia rega; rega em andamento é interrompida.
+  Vaso desabilitado: DESABILITADO (sai quando reabilitado).
 ```
 
-Parâmetros por vaso (salvos na NVS):
+## Dados na nuvem
 
-| Parâmetro | Descrição | Padrão |
-|-----------|-----------|--------|
-| `limite_minimo` | Umidade (%) abaixo da qual inicia a rega | 30 |
-| `limite_recuperacao` | Umidade (%) que encerra a rega | 45 |
-| `pulso_ms` | Duração de cada pulso da bomba | 3000 |
-| `espera_ms` | Espera entre pulsos para a água se distribuir | 60000 |
-| `tempo_max_bomba_ms` | Tempo total máximo de bomba por ciclo de rega | 30000 |
-| `vazao_ml_s` | Vazão calibrada da bomba | 20.0 |
+| Medição InfluxDB | Tags | Campos principais | Timestamp |
+|---|---|---|---|
+| `umidade` | `device_id`, `vaso_id` | `umidade`, `leitura_mv`, `sensor_ok`, `limite_seco`, `limite_retorno`, `bomba_ligada`, `estado`, `msg_id` | `ts_ms` do ESP32 |
+| `reservatorio` | `device_id` | `boia`, `nivel_baixo`, `msg_id` | `ts_ms` |
+| `autonomia` | `device_id` | `disponivel`, `dias_restantes`, `agua_util_ml`, `consumo_medio_diario_ml`, `motivo` | `ts_ms` |
+| `eventos` | `device_id`, `evento`, `vaso_id`* | `duracao_ms`, `consumo_estimado_ml`, `vazao_ml_s`, `umidade`, `pulsos`, `volume_ml`, `msg_id` | `ts_ms` |
+| `estado` | `device_id` | `online`, `rssi`, `fila_bytes`, `uptime_s`, ... | chegada no Telegraf |
 
-O `tempo_max_bomba_ms` é uma proteção: se o sensor falhar ou o vaso não absorver, a bomba não fica ligada indefinidamente.
+\* quando o evento se refere a um vaso.
 
-## Bloqueio por nível baixo
+## Decisões e alternativas descartadas
 
-A boia é lida antes de cada pulso. Se indicar nível baixo:
-
-- Nenhuma bomba é acionada.
-- Um evento `reservatorio_baixo` é publicado.
-- O estado do vaso volta para `MEDINDO` e a rega é tentada novamente no próximo ciclo.
-
-## Estimativa de autonomia
-
-```text
-volume_restante = volume_inicial + Σ reposições − Σ (tempo_bomba_s × vazao_ml_s)
-consumo_diario  = média móvel do consumo dos últimos N dias (mínimo 1 dia de histórico)
-dias_restantes  = volume_restante ÷ consumo_diario
-```
-
-A boia serve como validação: quando ela sinaliza nível baixo, compara-se o volume estimado com o volume real medido no reservatório para corrigir a calibração.
-
-## Persistência
-
-| Dado | Onde | Motivo |
-|------|------|--------|
-| Configuração dos vasos | NVS (`Preferences`) | Sobrevive a reinício, poucas escritas |
-| Volume e reposições | NVS | Idem |
-| Fila de mensagens offline | LittleFS | Muitas escritas, apagável, sequencial |
-| Hora atual | RTC DS3231 | Timestamps corretos sem NTP |
-
-## Comportamento em falhas
-
-| Falha | Comportamento |
-|-------|---------------|
-| Internet cai | Irrigação segue. Mensagens vão para a fila no LittleFS. Reenvio ao reconectar. |
-| VPS fora | Idem acima. |
-| Wi-Fi some | Idem acima. Tentativas de reconexão periódicas sem bloquear o loop. |
-| Boia indica baixo | Bombas bloqueadas. Alerta publicado. |
-| Sensor com leitura inválida | Vaso marcado como `erro_sensor`, bomba não aciona. |
-| Bomba ultrapassa tempo máximo | Ciclo encerrado, evento `tempo_max_atingido`. |
-| Falta de energia | Sistema para (MVP). Config e fila permanecem em flash. |
-
-## Fila offline (LittleFS)
-
-Cada mensagem não entregue é gravada como uma linha JSON em `/fila.jsonl`, com o timestamp do RTC. Ao reconectar, o ESP32 lê e publica linha a linha, apagando o arquivo ao final. Para evitar encher a flash, o arquivo tem tamanho máximo e as mensagens mais antigas são descartadas primeiro.
-
-O Telegraf usa o campo `ts` do payload como timestamp, então os dados reenviados aparecem no Grafana no horário correto e não no horário do reenvio.
+| Decisão | Motivo | Alternativa descartada |
+|---|---|---|
+| Decisão de rega no ESP32 | funciona offline; nuvem não pode ligar bomba | regra no Node-RED/Grafana |
+| esp-mqtt (ESP-IDF) em vez de PubSubClient | QoS 1 com PUBACK, TLS e reconexão em tarefa própria | PubSubClient só publica QoS 0 |
+| Fila *write-ahead* no LittleFS para toda telemetria | um único caminho para online/offline; nada é perdido entre publicar e confirmar | publicar direto e gravar só quando offline |
+| Deduplicação pelo timestamp original | InfluxDB sobrescreve ponto com mesma série + timestamp; sem estado extra no servidor | tabela de `msg_id` vistos |
+| Uma bomba por vez | fonte menor, queda de tensão previsível, validação simples | bombas simultâneas |
+| Caddy emitindo o certificado do Mosquitto | renovação automática, sem certbot separado | certbot standalone (conflita com a porta 80) |
+| `WebServer` síncrono do core | sem dependência externa instável | ESPAsyncWebServer (vários forks) |
