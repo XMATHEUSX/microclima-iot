@@ -17,5 +17,5 @@ Recorte o Monitor Serial antes de salvar a imagem, se necessário.
 
 | Teste | Issue | Situação |
 |---|---|---|
-| Publicação de estado MQTT da Aula 5 no broker EMQX | a criar | pendente |
-| Last Will após desligamento abrupto do ESP32 | a criar | pendente |
+| Publicação de estado MQTT da Aula 5 no broker EMQX | #1 | pendente |
+| Last Will após desligamento abrupto do ESP32 | #2 | pendente |
