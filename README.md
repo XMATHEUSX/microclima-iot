@@ -97,7 +97,7 @@ Sem vazão calibrada, sem volume informado ou com menos de 2 dias completos de h
 
 ## 10. Como configurar cada vaso?
 
-Pela página local do ESP32 (`http://microclima.local` ou o IP mostrado no monitor serial; usuário `admin`). Para cada vaso: habilitar, limite de solo seco, limite de recuperação, tempo máximo da bomba, calibração do sensor e vazão. A página valida os valores antes de enviar, o firmware valida de novo e só grava na NVS se tudo estiver correto. Ver [docs/configuracao.md](docs/configuracao.md).
+Pela página local do ESP32 (`http://microclima.local` ou o IP mostrado no monitor serial). Qualquer pessoa na rede local abre a página e vê o estado sem senha; alterar algo pede o usuário `admin` e a senha da página. Para cada vaso: habilitar, limite de solo seco, limite de recuperação, tempo máximo da bomba, calibração do sensor e vazão. A página valida os valores antes de enviar, o firmware valida de novo e só grava na NVS se tudo estiver correto. Ver [docs/configuracao.md](docs/configuracao.md).
 
 ## 11. Como calibrar os sensores e as bombas?
 

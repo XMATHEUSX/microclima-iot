@@ -24,6 +24,11 @@ ConfigRede* s_rede = nullptr;
 bool s_reiniciar = false;
 uint32_t s_reiniciar_em = 0;
 
+// Política de acesso: qualquer pessoa na rede local pode ABRIR a página e LER
+// estado, leituras e configuração (as rotas GET não exigem senha e não devolvem
+// senhas). Só as rotas que ALTERAM algo (salvar configuração, informar volume,
+// testar bomba, mudar rede) pedem a senha de admin; o navegador mostra a caixa
+// de usuário/senha na primeira alteração e guarda para as seguintes.
 bool autenticar() {
     if (s_srv.authenticate("admin", s_rede->admin_senha)) return true;
     s_srv.requestAuthentication(BASIC_AUTH, "microclima");
@@ -90,7 +95,6 @@ bool campo_str(JsonVariantConst o, const char* chave, char* destino, size_t n, J
 
 // ----------------------------------------------------------------------------
 void h_index() {
-    if (!autenticar()) return;
     File f = LittleFS.open("/index.html", "r");
     if (!f) {
         s_srv.send(500, "text/plain",
@@ -102,7 +106,6 @@ void h_index() {
 }
 
 void h_status() {
-    if (!autenticar()) return;
     Estado c;
     {
         Trava t;
@@ -188,7 +191,6 @@ void h_status() {
 }
 
 void h_get_config() {
-    if (!autenticar()) return;
     Estado c;
     {
         Trava t;
@@ -348,7 +350,6 @@ void h_teste_bomba() {
 }
 
 void h_get_rede() {
-    if (!autenticar()) return;
     JsonDocument doc;
     doc["wifi_ssid"] = s_rede->wifi_ssid;
     doc["mqtt_host"] = s_rede->mqtt_host;
