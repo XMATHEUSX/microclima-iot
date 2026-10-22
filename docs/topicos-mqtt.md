@@ -84,7 +84,7 @@ Sem dados suficientes: `"disponivel": false`, sem `dias_restantes`, e `motivo` c
 }
 ```
 
-Se o sensor SHT31 estiver ausente ou falhar na leitura (CRC ou comunicação), `temperatura` e `umidade_ar` são preenchidos com `null` e `sht31_ok` é `false`. Se o sensor BH1750 estiver ausente ou falhar, `luminosidade` é `null` e `bh1750_ok` é `false`. O sistema não trava, não reinicia e prossegue normalmente com o controle de rega dos vasos.
+Se o SHT31 estiver ausente ou falhar (sem ACK ou CRC errado), `temperatura` e `umidade_ar` são **omitidos** e `sht31_ok` é `false`. Se o BH1750 estiver ausente ou falhar, `luminosidade` é omitido e `bh1750_ok` é `false`. É a mesma convenção de `umidade` em `vaso/<n>/umidade`. Os sensores ambientais são lidos pela tarefa de rede a cada 10 s, nunca pela tarefa de controle: o barramento I²C é compartilhado com o RTC e uma falha nele não pode atrasar o desligamento de uma bomba. A rega não depende desses valores.
 
 ## `eventos`
 

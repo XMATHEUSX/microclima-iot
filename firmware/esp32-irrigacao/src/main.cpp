@@ -71,6 +71,7 @@ void loop() {
     wifi::manter();
     telemetria::manter();
     portal::manter();
+    sensores::manter_ambiente();  // I2C só nesta tarefa (junto com o RTC)
 
     // LED: aceso = MQTT conectado; piscando = operando offline.
     bool mqtt_ok;

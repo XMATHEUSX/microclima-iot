@@ -20,7 +20,7 @@ Princípio central: **a decisão de regar é do ESP32.** A nuvem só observa. Is
 | Tarefa | Prioridade / núcleo | Responsabilidades | Depende de rede? |
 |---|---|---|---|
 | **controle** (`irrigation/controle.cpp`) | 5 / núcleo 1, a cada 200 ms | boia (filtro 2 s), sensores (mediana de 15 amostras a cada 2 s), máquina de estados, bombas, teste de bomba, consumo, virada de dia | **Não** |
-| **rede** (`loop()` do Arduino) | 1 / núcleo 1 | Wi-Fi, NTP→RTC, MQTT, fila offline, página web, gravação na NVS | Sim |
+| **rede** (`loop()` do Arduino) | 1 / núcleo 1 | Wi-Fi, NTP→RTC, MQTT, fila offline, página web, gravação na NVS, sensores ambientais I²C (SHT31/BH1750, a cada 10 s) | Sim |
 
 Elas se comunicam por:
 
@@ -37,7 +37,8 @@ Assim, uma conexão TLS lenta ou um DNS travado na tarefa de rede nunca atrasa o
 | `include/` | `config.h` | pinos, tetos de segurança, tamanhos |
 | | `tipos.h` | `ConfigVaso`, `ConfigGlobal`, `Evento` |
 | `sensors/` | `soil_calc.h` | **lógica pura**: mediana, conversão mV → %, detecção de falha, debounce |
-| | `sensores.cpp` | ADC1 com atenuação 11 dB, boia com pull-up |
+| | `ambiente_calc.h` | **lógica pura**: CRC-8 Sensirion e conversão dos bytes do SHT31 e do BH1750 |
+| | `sensores.cpp` | ADC1 com atenuação 11 dB, boia com pull-up, leitura I²C em dois passos (sem bloquear) |
 | `irrigation/` | `irrigation_logic.h` | **lógica pura**: máquina de estados de cada vaso |
 | | `bombas.cpp` | GPIO + `esp_timer`, uma bomba por vez |
 | | `controle.cpp` | tarefa de controle |

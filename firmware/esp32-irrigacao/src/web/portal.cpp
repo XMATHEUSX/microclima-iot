@@ -143,6 +143,9 @@ void h_status() {
     au["dias_historico"] = r.dias_historico;
     au["dias_minimos"] = AUTONOMIA_DIAS_MINIMOS;
     au["motivo"] = r.motivo;
+    if (c.autonomia.volume_ref_ml >= 0) au["volume_referencia_ml"] = c.autonomia.volume_ref_ml;
+    au["consumido_desde_referencia_ml"] = c.autonomia.consumido_ml;
+    au["acionamentos_sem_vazao"] = c.autonomia.acionamentos_sem_vazao;
 
     JsonObject amb = doc["ambiente"].to<JsonObject>();
     if (c.ambiente.sht31_ok) {
@@ -159,9 +162,6 @@ void h_status() {
         amb["luminosidade"] = nullptr;
     }
     amb["bh1750_ok"] = c.ambiente.bh1750_ok;
-    if (c.autonomia.volume_ref_ml >= 0) au["volume_referencia_ml"] = c.autonomia.volume_ref_ml;
-    au["consumido_desde_referencia_ml"] = c.autonomia.consumido_ml;
-    au["acionamentos_sem_vazao"] = c.autonomia.acionamentos_sem_vazao;
 
     JsonObject rede = doc["rede"].to<JsonObject>();
     rede["wifi_ok"] = c.wifi_ok;
@@ -169,6 +169,7 @@ void h_status() {
     rede["mqtt_ok"] = c.mqtt_ok;
     rede["rssi"] = c.rssi;
     rede["ip"] = WiFi.localIP().toString();
+
 
     JsonObject fila = doc["fila"].to<JsonObject>();
     fila["bytes_pendentes"] = c.fila_bytes;

@@ -48,6 +48,7 @@ Pessoas que cultivam plantas em casa — apartamento, varanda, janela — e prec
 | Autonomia: água útil, consumo médio diário, dias restantes | cálculo local | junto com a telemetria |
 | Falhas e eventos: sensor com falha, vaso sem resposta, reconexões, reposição de água | firmware | quando ocorrem |
 | Saúde do dispositivo: RSSI, fila offline, uptime, RTC/NTP | firmware | a cada 60 s (online) |
+| Ambiente: temperatura e umidade do ar (SHT31), luminosidade (BH1750) | sensores I²C | leitura a cada 10 s; envio junto com a telemetria |
 
 Todos os dados levam `timestamp` do RTC. Detalhes em [docs/topicos-mqtt.md](docs/topicos-mqtt.md).
 
@@ -167,7 +168,7 @@ O código dos passos 1–13 já existe; o trabalho agora é validar cada um em b
 
 ## Fora do MVP
 
-Cortina automatizada (Ropener), sensor de luminosidade BH1750, painel solar e bateria, reposição automática de água, aplicativo mobile, microSD, controle pelo Grafana e Node-RED.
+Cortina automatizada (Ropener), painel solar e bateria, reposição automática de água, aplicativo mobile, microSD, controle pelo Grafana e Node-RED.
 
 ## Avisos
 

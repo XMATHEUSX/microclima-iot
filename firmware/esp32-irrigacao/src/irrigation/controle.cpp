@@ -41,7 +41,6 @@ void tarefa(void*) {
     uint16_t mv[MAX_VASOS] = {0};
     int8_t sensor_ok_ant[MAX_VASOS];
     for (uint8_t i = 0; i < MAX_VASOS; ++i) { umidade[i] = NAN; sensor_ok_ant[i] = -1; }
-    LeituraAmbiente amb;
 
     TesteEmAndamento teste;
     uint32_t ultima_leitura = 0;
@@ -85,7 +84,6 @@ void tarefa(void*) {
                 }
                 sensor_ok_ant[i] = ok;
             }
-            amb = sensores::ler_ambiente();
         }
 
         // --- Teste manual de bomba (calibração de vazão) ----------------------
@@ -147,7 +145,6 @@ void tarefa(void*) {
                 g_estado.leitura[i].valida = !std::isnan(umidade[i]);
                 g_estado.leitura[i].estado = ctl.estado(i);
             }
-            g_estado.ambiente = amb;
             g_estado.boia_baixa = boia_baixa;
             g_estado.bomba_ativa = bombas::ativa();
             g_estado.teste_bomba_ativo = teste.ativo;

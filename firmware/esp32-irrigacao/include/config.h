@@ -65,6 +65,9 @@ constexpr uint8_t SENSOR_AMOSTRAS = 15;                  // mediana de N leitura
 // Período das tarefas
 constexpr uint32_t PERIODO_CONTROLE_MS = 200;
 constexpr uint32_t PERIODO_LEITURA_SENSOR_MS = 2000;
+// Sensores ambientais (I2C): lidos pela tarefa de REDE, nunca pela de controle,
+// para que o barramento I2C (compartilhado com o RTC) fique em uma tarefa só.
+constexpr uint32_t PERIODO_LEITURA_AMBIENTE_MS = 10000;
 
 // Fila offline (LittleFS)
 constexpr uint32_t FILA_TAM_ARQUIVO = 16 * 1024;         // rotação a cada 16 KiB

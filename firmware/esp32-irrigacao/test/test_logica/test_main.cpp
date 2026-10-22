@@ -315,16 +315,23 @@ void test_ambiente_apenas_bh1750_presente() {
     TEST_ASSERT_FLOAT_WITHIN(0.1f, 1000.0f, amb.luminosidade);
 }
 
-void test_ambiente_ausente_nao_afeta_rega() {
-    // Sensor ambiental ausente ou falho não pode impedir nem interferir na rega
-    LeituraAmbiente amb = processar_leitura_ambiente(false, nullptr, false, nullptr);
-    TEST_ASSERT_FALSE(amb.sht31_ok);
-    TEST_ASSERT_FALSE(amb.bh1750_ok);
+void test_sht31_crc_umidade_invalido() {
+    uint8_t raw[6] = {0x66, 0x66, 0x93, 0x80, 0x00, 0x00};  // CRC da umidade incorreto
+    float t = 0, h = 0;
+    TEST_ASSERT_FALSE(converter_sht31(raw, t, h));
+}
 
-    ControladorIrrigacao c(4);
-    auto s = c.passo(0, entradas(20, 60, 60, 60), cfg, g);
-    TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
-    TEST_ASSERT_TRUE(s.bomba_iniciada_agora);
+void test_sht31_extremos_da_escala() {
+    // 0x0000 -> -45 °C / 0 %; 0xFFFF -> 130 °C / 100 % (crc8 de 00 00 = 0x81, de FF FF = 0xAC)
+    uint8_t minimo[6] = {0x00, 0x00, 0x81, 0x00, 0x00, 0x81};
+    uint8_t maximo[6] = {0xFF, 0xFF, 0xAC, 0xFF, 0xFF, 0xAC};
+    float t = 0, h = 0;
+    TEST_ASSERT_TRUE(converter_sht31(minimo, t, h));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, -45.0f, t);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 0.0f, h);
+    TEST_ASSERT_TRUE(converter_sht31(maximo, t, h));
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 130.0f, t);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, h);
 }
 
 int main(int, char**) {
@@ -359,6 +366,7 @@ int main(int, char**) {
     RUN_TEST(test_ambiente_sensores_ausentes);
     RUN_TEST(test_ambiente_apenas_sht31_presente);
     RUN_TEST(test_ambiente_apenas_bh1750_presente);
-    RUN_TEST(test_ambiente_ausente_nao_afeta_rega);
+    RUN_TEST(test_sht31_crc_umidade_invalido);
+    RUN_TEST(test_sht31_extremos_da_escala);
     return UNITY_END();
 }

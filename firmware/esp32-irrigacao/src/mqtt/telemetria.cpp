@@ -158,19 +158,15 @@ void enfileirar_leituras() {
     {
         JsonDocument doc;
         cabecalho(doc, ts);
+        // Campos ausentes quando o sensor falha (como "umidade" em vaso/<n>/umidade):
+        // o Telegraf os declara optional e o InfluxDB não grava zero no lugar.
         if (copia.ambiente.sht31_ok && !std::isnan(copia.ambiente.temperatura)) {
             doc["temperatura"] = arred(copia.ambiente.temperatura);
             doc["umidade_ar"] = arred(copia.ambiente.umidade_ar);
-        } else {
-            doc["temperatura"] = nullptr;
-            doc["umidade_ar"] = nullptr;
         }
         doc["sht31_ok"] = copia.ambiente.sht31_ok;
-
         if (copia.ambiente.bh1750_ok && !std::isnan(copia.ambiente.luminosidade)) {
             doc["luminosidade"] = arred(copia.ambiente.luminosidade, 1.0f);
-        } else {
-            doc["luminosidade"] = nullptr;
         }
         doc["bh1750_ok"] = copia.ambiente.bh1750_ok;
         enfileirar_doc(s_top_ambiente, doc);
