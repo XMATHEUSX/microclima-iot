@@ -1,3 +1,14 @@
+# Regras de alerta do Microclima (provisionadas; o Grafana só as relê na partida,
+# por isso scripts/deploy.sh recria o container).
+#
+# Não há ponto de contato nem política de notificação provisionados ainda: os
+# alertas aparecem só na tela Alerting do Grafana até que um canal seja definido.
+#
+# Convenções: cada regra tem uma consulta Flux (A) que devolve 1.0 quando a
+# condição ruim é verdadeira e 0.0 caso contrário, e uma expressão (B) que
+# compara com 0.5. Assim a lógica fica na consulta, legível, e a expressão só
+# transforma em "disparou / não disparou".
+
 apiVersion: 1
 
 groups:
@@ -7,43 +18,38 @@ groups:
     interval: 1m
     rules:
       # -----------------------------------------------------------------------
-      # 1. Balde vazio
+      # 1. Reservatório em nível baixo (última leitura da boia)
       # -----------------------------------------------------------------------
       - uid: microclima-alerta-balde-vazio
-        title: Balde Vazio (Reservatório Baixo)
+        title: Reservatório em nível baixo
         condition: B
         for: 1m
         data:
           - refId: A
             datasourceUid: influxdb-microclima
             relativeTimeRange:
-              from: 300
+              from: 900
               to: 0
             model:
               query: |
                 from(bucket: "${INFLUX_BUCKET}")
-                  |> range(start: -5m)
+                  |> range(start: -15m)
                   |> filter(fn: (r) => r._measurement == "reservatorio" and r._field == "nivel_baixo")
+                  |> group()
                   |> last()
                   |> map(fn: (r) => ({_time: r._time, _value: if r._value then 1.0 else 0.0}))
           - refId: B
-            datasourceUid: "-100"
+            datasourceUid: __expr__
             model:
-              type: classic_conditions
+              type: threshold
+              expression: A
               conditions:
                 - evaluator:
                     type: gt
                     params: [0.5]
-                  operator:
-                    type: and
-                  query:
-                    params: [A]
-                  reducer:
-                    type: last
-              expression: A
         annotations:
           summary: "Reservatório de irrigação em nível baixo"
-          description: "A boia detectou nível baixo de água no balde. Todas as bombas foram bloqueadas preventivamente."
+          description: "A boia indicou nível baixo. O firmware bloqueou todas as bombas; reponha a água e registre a reposição na página do ESP32."
         labels:
           severity: critical
           sistema: microclima
@@ -51,42 +57,41 @@ groups:
         execErrState: Error
 
       # -----------------------------------------------------------------------
-      # 2. Dispositivo sem reportar há mais de 15 minutos
+      # 2. Dispositivo offline: última mensagem de estado com online=false
+      #    (Last Will) ou nenhuma mensagem de estado nos últimos 15 min.
+      #    O ESP32 publica estado a cada 60 s; o broker publica online=false
+      #    na hora em que a conexão cai sem aviso.
       # -----------------------------------------------------------------------
       - uid: microclima-alerta-sem-reportar
-        title: Dispositivo sem reportar há mais de 15 minutos
+        title: Dispositivo offline ou sem reportar há 15 minutos
         condition: B
-        for: 2m
+        for: 1m
         data:
           - refId: A
             datasourceUid: influxdb-microclima
             relativeTimeRange:
-              from: 1200
+              from: 900
               to: 0
             model:
               query: |
                 from(bucket: "${INFLUX_BUCKET}")
-                  |> range(start: -20m)
+                  |> range(start: -15m)
                   |> filter(fn: (r) => r._measurement == "estado" and r._field == "online")
-                  |> count()
+                  |> group()
+                  |> last()
+                  |> map(fn: (r) => ({_time: r._time, _value: if r._value then 0.0 else 1.0}))
           - refId: B
-            datasourceUid: "-100"
+            datasourceUid: __expr__
             model:
-              type: classic_conditions
+              type: threshold
+              expression: A
               conditions:
                 - evaluator:
-                    type: lt
-                    params: [1.0]
-                  operator:
-                    type: and
-                  query:
-                    params: [A]
-                  reducer:
-                    type: last
-              expression: A
+                    type: gt
+                    params: [0.5]
         annotations:
-          summary: "Dispositivo ESP32 sem comunicação"
-          description: "Nenhuma telemetria recebida do ESP32 nos últimos 15 a 20 minutos. Verifique a alimentação e o sinal Wi-Fi."
+          summary: "ESP32 offline"
+          description: "A última mensagem de estado foi online=false (Last Will) ou não chegou nenhuma nos últimos 15 minutos. A irrigação continua localmente; verifique alimentação e Wi-Fi."
         labels:
           severity: warning
           sistema: microclima
@@ -94,12 +99,16 @@ groups:
         execErrState: Error
 
       # -----------------------------------------------------------------------
-      # 3. Solo abaixo do limiar por tempo prolongado
+      # 3. Vaso seco o tempo todo nas últimas 2 h: TODAS as leituras do vaso
+      #    ficaram abaixo de limite_seco (máximo de umidade - limite_seco < 0),
+      #    com pelo menos 30 leituras no período para não disparar com dados
+      #    escassos. Uma rega normal (ciclo com estabilização) não dispara,
+      #    porque a umidade sobe acima do limite em minutos.
       # -----------------------------------------------------------------------
       - uid: microclima-alerta-solo-seco-prolongado
-        title: Solo abaixo do limiar seco por tempo prolongado
+        title: Vaso seco por 2 horas sem recuperar
         condition: B
-        for: 10m
+        for: 5m
         data:
           - refId: A
             datasourceUid: influxdb-microclima
@@ -112,26 +121,30 @@ groups:
                   |> range(start: -2h)
                   |> filter(fn: (r) => r._measurement == "umidade" and (r._field == "umidade" or r._field == "limite_seco"))
                   |> pivot(rowKey: ["_time", "vaso_id"], columnKey: ["_field"], valueColumn: "_value")
-                  |> filter(fn: (r) => exists r.umidade and exists r.limite_seco and r.umidade < r.limite_seco)
-                  |> count(column: "umidade")
+                  |> filter(fn: (r) => exists r.umidade and exists r.limite_seco)
+                  |> map(fn: (r) => ({_time: r._time, vaso_id: r.vaso_id, _value: r.umidade - r.limite_seco}))
+                  |> group(columns: ["vaso_id"])
+                  |> reduce(
+                      identity: {maximo: -1000.0, n: 0},
+                      fn: (r, accumulator) => ({
+                        maximo: if r._value > accumulator.maximo then r._value else accumulator.maximo,
+                        n: accumulator.n + 1,
+                      }),
+                  )
+                  |> filter(fn: (r) => r.n >= 30)
+                  |> map(fn: (r) => ({_time: now(), vaso_id: r.vaso_id, _value: if r.maximo < 0.0 then 1.0 else 0.0}))
           - refId: B
-            datasourceUid: "-100"
+            datasourceUid: __expr__
             model:
-              type: classic_conditions
+              type: threshold
+              expression: A
               conditions:
                 - evaluator:
                     type: gt
-                    params: [5.0]
-                  operator:
-                    type: and
-                  query:
-                    params: [A]
-                  reducer:
-                    type: last
-              expression: A
+                    params: [0.5]
         annotations:
-          summary: "Vaso seco por mais de 2 horas"
-          description: "Um ou mais vasos permanecem com umidade abaixo do limite seco por mais de 2 horas. Verifique se o vaso está bloqueado em falha ou se a água acabou."
+          summary: "Vaso {{ $labels.vaso_id }} seco há 2 horas"
+          description: "Todas as leituras do vaso nas últimas 2 h ficaram abaixo do limite seco. Possíveis causas: vaso em falha (pulsos máximos), reservatório vazio, bomba ou mangueira com problema, sensor fora da terra."
         labels:
           severity: warning
           sistema: microclima
@@ -139,10 +152,10 @@ groups:
         execErrState: Error
 
       # -----------------------------------------------------------------------
-      # 4. Rega acionada sem subida da umidade (falha sem resposta)
+      # 4. Evento falha_sem_resposta na última hora (vaso bloqueado pelo firmware)
       # -----------------------------------------------------------------------
       - uid: microclima-alerta-rega-sem-resposta
-        title: Rega acionada sem subida da umidade (Falha sem resposta)
+        title: Rega sem resposta (vaso bloqueado em falha)
         condition: B
         for: 1m
         data:
@@ -155,26 +168,22 @@ groups:
               query: |
                 from(bucket: "${INFLUX_BUCKET}")
                   |> range(start: -1h)
-                  |> filter(fn: (r) => r._measurement == "eventos" and r.evento == "falha_sem_resposta")
+                  |> filter(fn: (r) => r._measurement == "eventos" and r.evento == "falha_sem_resposta" and r._field == "msg_id")
+                  |> group(columns: ["vaso_id"])
                   |> count()
+                  |> map(fn: (r) => ({_time: now(), vaso_id: r.vaso_id, _value: if r._value > 0 then 1.0 else 0.0}))
           - refId: B
-            datasourceUid: "-100"
+            datasourceUid: __expr__
             model:
-              type: classic_conditions
+              type: threshold
+              expression: A
               conditions:
                 - evaluator:
                     type: gt
                     params: [0.5]
-                  operator:
-                    type: and
-                  query:
-                    params: [A]
-                  reducer:
-                    type: last
-              expression: A
         annotations:
-          summary: "Bomba acionada repetidamente sem resposta da umidade"
-          description: "O vaso atingiu o número máximo de pulsos sem recuperar a umidade de retorno e foi bloqueado por segurança. Possível mangueira desconectada, entupimento ou sensor fora da terra."
+          summary: "Vaso {{ $labels.vaso_id }} bloqueado: rega sem resposta"
+          description: "O vaso atingiu o número máximo de pulsos sem a umidade voltar ao limite de recuperação e foi bloqueado por pausa_falha_ms. Verifique mangueira, bomba e posição do sensor."
         labels:
           severity: critical
           sistema: microclima

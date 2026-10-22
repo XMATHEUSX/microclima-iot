@@ -14,10 +14,10 @@ ESP32 ──mqtts://mqtt.ficalscan.online:8883──► Mosquitto ──► Tele
 | `docker-compose.yml` | os quatro serviços; Grafana publicado em `172.17.0.1:3000` para o Caddy, InfluxDB em `127.0.0.1:8086`, Mosquitto em `0.0.0.0:8883` |
 | `Caddyfile` | bloco a **colar em `/opt/gastos-app/Caddyfile`** (o Caddy compartilhado). É referência, não é montado em lugar nenhum |
 | `.env.example` | domínios, senhas e token; copiar para `.env` no servidor |
-| `mosquitto/` | `mosquitto.conf` (8883 TLS + 1883 interno), `acl`, `certs/` (preenchida pelo script) |
+| `mosquitto/` | `mosquitto.conf` (8883 TLS + 1883 interno), `acl`, `certs/` (preenchida pelo script). Montada como diretório, não arquivo a arquivo: o rsync grava inode novo e um bind mount de arquivo ficaria preso ao antigo |
 | `telegraf/telegraf.conf` | cinco consumidores MQTT → medições do InfluxDB |
-| `grafana/` | datasource e dashboard provisionados |
-| `scripts/deploy.sh` | **roda no seu computador**: rsync para `/opt/microclima` + `docker compose up -d` |
+| `grafana/` | datasource, dashboard e regras de alerta provisionados (`provisioning/alerting/alertas.yml`). Sem ponto de contato ainda: os alertas aparecem só na tela Alerting |
+| `scripts/deploy.sh` | **roda no seu computador**: rsync para `/opt/microclima`, `docker compose up -d`, recria Telegraf e Grafana (só releem `telegraf.conf` e os alertas provisionados na partida) e manda SIGHUP ao Mosquitto (relê acl, passwd e certificados) |
 | `scripts/criar-usuarios-mqtt.sh` | gera `mosquitto/passwd` com hash a partir do `.env` |
 | `scripts/copiar-certificados.sh` | copia o certificado do nome MQTT do volume do Caddy compartilhado para o Mosquitto e dá SIGHUP (cron diário) |
 | `scripts/backup.sh` | InfluxDB + Grafana para `/opt/backups/microclima` (cron diário) |

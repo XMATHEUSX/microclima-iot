@@ -7,6 +7,12 @@
 #
 # Não envia segredos nem dados gerados no servidor (.env, passwd, certificados).
 # Na primeira vez, o servidor ainda não tem .env: o script para e explica.
+#
+# Depois do rsync:
+#   - telegraf e grafana são RECRIADOS: o Telegraf só lê telegraf.conf na
+#     partida e o Grafana só lê os alertas provisionados na partida;
+#   - o Mosquitto recebe SIGHUP: relê acl, passwd e certificados sem derrubar
+#     as conexões.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 HOST=${HOST:-microclima-vps}
@@ -30,11 +36,13 @@ if [ ! -f .env ]; then
 fi
 if [ -f mosquitto/certs/fullchain.pem ]; then
   docker compose up -d --remove-orphans
+  docker compose up -d --force-recreate telegraf grafana
+  docker compose kill -s SIGHUP mosquitto
 else
   echo "Sem certificado em mosquitto/certs: subindo sem o Mosquitto."
   echo "Acrescente o bloco de Caddyfile ao Caddy compartilhado, rode"
   echo "scripts/copiar-certificados.sh e depois: docker compose up -d"
-  docker compose up -d --remove-orphans influxdb telegraf grafana || true
+  docker compose up -d --remove-orphans influxdb grafana || true
 fi
 docker compose ps
 REMOTO

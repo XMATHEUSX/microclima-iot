@@ -35,9 +35,10 @@ services:
     ports:
       - "8883:8883"
     volumes:
-      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - ./mosquitto/acl:/mosquitto/config/acl:ro
-      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      # Diretório inteiro, não arquivo a arquivo: o rsync do deploy grava um
+      # arquivo novo (inode novo) e um bind mount de arquivo único continuaria
+      # apontando para o antigo. Dentro: mosquitto.conf, acl e passwd.
+      - ./mosquitto:/mosquitto/config:ro
       - ./mosquitto/certs:/mosquitto/certs:ro
       - mosquitto_data:/mosquitto/data
     healthcheck:
@@ -92,7 +93,8 @@ services:
       INFLUX_ORG: ${INFLUX_ORG:-microclima}
       INFLUX_BUCKET: ${INFLUX_BUCKET:-microclima}
     volumes:
-      - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+      # Diretório, pelo mesmo motivo do Mosquitto (ver acima).
+      - ./telegraf:/etc/telegraf:ro
     mem_limit: 256m
     logging: *default-logging
 
