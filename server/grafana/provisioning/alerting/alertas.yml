@@ -3,6 +3,9 @@
 #
 # Ponto de contato e política de notificação: contatos.yml (ntfy).
 #
+# O bucket é fixo ("microclima"): o Grafana não expande variáveis de ambiente
+# dentro da consulta Flux das regras. Se mudar INFLUX_BUCKET no .env, troque aqui.
+#
 # Convenções: cada regra tem uma consulta Flux (A) que devolve 1.0 quando a
 # condição ruim é verdadeira e 0.0 caso contrário, e uma expressão (B) que
 # compara com 0.5. Assim a lógica fica na consulta, legível, e a expressão só
@@ -31,7 +34,7 @@ groups:
               to: 0
             model:
               query: |
-                from(bucket: "${INFLUX_BUCKET}")
+                from(bucket: "microclima")
                   |> range(start: -15m)
                   |> filter(fn: (r) => r._measurement == "reservatorio" and r._field == "nivel_baixo")
                   |> group()
@@ -73,7 +76,7 @@ groups:
               to: 0
             model:
               query: |
-                from(bucket: "${INFLUX_BUCKET}")
+                from(bucket: "microclima")
                   |> range(start: -15m)
                   |> filter(fn: (r) => r._measurement == "estado" and r._field == "online")
                   |> group()
@@ -116,7 +119,7 @@ groups:
               to: 0
             model:
               query: |
-                from(bucket: "${INFLUX_BUCKET}")
+                from(bucket: "microclima")
                   |> range(start: -2h)
                   |> filter(fn: (r) => r._measurement == "umidade" and (r._field == "umidade" or r._field == "limite_seco"))
                   |> pivot(rowKey: ["_time", "vaso_id"], columnKey: ["_field"], valueColumn: "_value")
@@ -165,7 +168,7 @@ groups:
               to: 0
             model:
               query: |
-                from(bucket: "${INFLUX_BUCKET}")
+                from(bucket: "microclima")
                   |> range(start: -1h)
                   |> filter(fn: (r) => r._measurement == "eventos" and r.evento == "falha_sem_resposta" and r._field == "msg_id")
                   |> group(columns: ["vaso_id"])

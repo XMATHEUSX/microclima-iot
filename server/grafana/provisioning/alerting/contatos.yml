@@ -6,7 +6,9 @@
 # Para receber no celular: app ntfy -> assinar o tópico.
 #
 # O Grafana envia o JSON padrão de webhook; o ntfy monta título e mensagem
-# a partir dele com "tpl=yes" (templates do ntfy, Go text/template).
+# a partir dele com "tpl=yes" (templates do ntfy, Go text/template). O título
+# fica curto e fixo ("Microclima firing/resolved"): o ntfy rejeita títulos
+# longos, e o título do Grafana lista todos os alertas do grupo.
 
 apiVersion: 1
 
@@ -18,7 +20,7 @@ contactPoints:
         type: webhook
         disableResolveMessage: false
         settings:
-          url: "https://ntfy.sh/${MICROCLIMA_NTFY_TOPIC}?tpl=yes&title=Microclima%3A%20%7B%7B.title%7D%7D&message=%7B%7B.message%7D%7D&tags=potted_plant"
+          url: "https://ntfy.sh/${MICROCLIMA_NTFY_TOPIC}?tpl=yes&title=Microclima%20%7B%7B.status%7D%7D&message=%7B%7B.title%7D%7D%0A%7B%7B.message%7D%7D&tags=potted_plant"
           httpMethod: POST
 
 policies:
