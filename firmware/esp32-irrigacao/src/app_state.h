@@ -16,6 +16,7 @@
 #include <freertos/queue.h>
 #include "config.h"
 #include "tipos.h"
+#include "sensors/ambiente_calc.h"
 #include "irrigation/irrigation_logic.h"
 #include "autonomy/autonomy_calc.h"
 
@@ -35,6 +36,7 @@ struct Estado {
 
     // Medições e atuadores (escritos pelo controle)
     LeituraVaso leitura[MAX_VASOS];
+    LeituraAmbiente ambiente;
     bool boia_baixa = true;
     int8_t bomba_ativa = -1;
     bool teste_bomba_ativo = false;

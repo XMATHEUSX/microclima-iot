@@ -40,9 +40,12 @@ constexpr bool BOMBA_ATIVA_EM_ALTO = true;
 constexpr uint8_t PINO_BOIA = 4;
 constexpr bool BOIA_NORMAL_EM_BAIXO = true;
 
-// RTC DS3231 (I2C padrão)
+// Barramento I2C (compartilhado: DS3231, SHT31, BH1750)
 constexpr uint8_t PINO_I2C_SDA = 21;
 constexpr uint8_t PINO_I2C_SCL = 22;
+constexpr uint8_t I2C_ADDR_DS3231 = 0x68;
+constexpr uint8_t I2C_ADDR_SHT31 = 0x44;
+constexpr uint8_t I2C_ADDR_BH1750 = 0x23;
 
 // LED de status (LED azul da DevKit)
 constexpr uint8_t PINO_LED = 2;

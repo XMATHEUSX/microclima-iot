@@ -143,6 +143,22 @@ void h_status() {
     au["dias_historico"] = r.dias_historico;
     au["dias_minimos"] = AUTONOMIA_DIAS_MINIMOS;
     au["motivo"] = r.motivo;
+
+    JsonObject amb = doc["ambiente"].to<JsonObject>();
+    if (c.ambiente.sht31_ok) {
+        amb["temperatura"] = c.ambiente.temperatura;
+        amb["umidade_ar"] = c.ambiente.umidade_ar;
+    } else {
+        amb["temperatura"] = nullptr;
+        amb["umidade_ar"] = nullptr;
+    }
+    amb["sht31_ok"] = c.ambiente.sht31_ok;
+    if (c.ambiente.bh1750_ok) {
+        amb["luminosidade"] = c.ambiente.luminosidade;
+    } else {
+        amb["luminosidade"] = nullptr;
+    }
+    amb["bh1750_ok"] = c.ambiente.bh1750_ok;
     if (c.autonomia.volume_ref_ml >= 0) au["volume_referencia_ml"] = c.autonomia.volume_ref_ml;
     au["consumido_desde_referencia_ml"] = c.autonomia.consumido_ml;
     au["acionamentos_sem_vazao"] = c.autonomia.acionamentos_sem_vazao;

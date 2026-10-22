@@ -77,6 +77,7 @@ Os arquivos marcados como **lógica pura** não usam Arduino e são testados no 
 | `umidade` | `device_id`, `vaso_id` | `umidade`, `leitura_mv`, `sensor_ok`, `limite_seco`, `limite_retorno`, `bomba_ligada`, `estado`, `msg_id` | `ts_ms` do ESP32 |
 | `reservatorio` | `device_id` | `boia`, `nivel_baixo`, `msg_id` | `ts_ms` |
 | `autonomia` | `device_id` | `disponivel`, `dias_restantes`, `agua_util_ml`, `consumo_medio_diario_ml`, `motivo` | `ts_ms` |
+| `ambiente` | `device_id` | `temperatura`, `umidade_ar`, `luminosidade`, `sht31_ok`, `bh1750_ok`, `msg_id` | `ts_ms` |
 | `eventos` | `device_id`, `evento`, `vaso_id`* | `duracao_ms`, `consumo_estimado_ml`, `vazao_ml_s`, `umidade`, `pulsos`, `volume_ml`, `msg_id` | `ts_ms` |
 | `estado` | `device_id` | `online`, `rssi`, `fila_bytes`, `uptime_s`, ... | chegada no Telegraf |
 

@@ -37,7 +37,7 @@ bool s_primeira_telemetria = true;
 uint32_t s_autonomia_alterada_em = 0;
 bool s_autonomia_pendente = false;
 
-char s_top_eventos[64], s_top_estado[64], s_top_config[64], s_top_nivel[64], s_top_autonomia[64];
+char s_top_eventos[64], s_top_estado[64], s_top_config[64], s_top_nivel[64], s_top_autonomia[64], s_top_ambiente[64];
 
 void topico_umidade(uint8_t vaso_id, char* buf, size_t n) {
     snprintf(buf, n, "%s/vaso/%u/umidade", PREFIXO, (unsigned)vaso_id);
@@ -154,6 +154,27 @@ void enfileirar_leituras() {
         doc["motivo"] = r.motivo;
         enfileirar_doc(s_top_autonomia, doc);
     }
+
+    {
+        JsonDocument doc;
+        cabecalho(doc, ts);
+        if (copia.ambiente.sht31_ok && !std::isnan(copia.ambiente.temperatura)) {
+            doc["temperatura"] = arred(copia.ambiente.temperatura);
+            doc["umidade_ar"] = arred(copia.ambiente.umidade_ar);
+        } else {
+            doc["temperatura"] = nullptr;
+            doc["umidade_ar"] = nullptr;
+        }
+        doc["sht31_ok"] = copia.ambiente.sht31_ok;
+
+        if (copia.ambiente.bh1750_ok && !std::isnan(copia.ambiente.luminosidade)) {
+            doc["luminosidade"] = arred(copia.ambiente.luminosidade, 1.0f);
+        } else {
+            doc["luminosidade"] = nullptr;
+        }
+        doc["bh1750_ok"] = copia.ambiente.bh1750_ok;
+        enfileirar_doc(s_top_ambiente, doc);
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -268,6 +289,7 @@ void iniciar(const ConfigRede& rede, uint32_t boot) {
     snprintf(s_top_config, sizeof s_top_config, "%s/config", PREFIXO);
     snprintf(s_top_nivel, sizeof s_top_nivel, "%s/reservatorio/nivel", PREFIXO);
     snprintf(s_top_autonomia, sizeof s_top_autonomia, "%s/autonomia", PREFIXO);
+    snprintf(s_top_ambiente, sizeof s_top_ambiente, "%s/ambiente", PREFIXO);
     s_fila.iniciar();
     carregar_ca();
 }

@@ -7,6 +7,7 @@ Prefixo: `microclima/irrigacao`. O ESP32 **só publica** (usuário com permissã
 | `vaso/<1..4>/umidade` | 1 | não | sim | a cada `intervalo_telemetria_s` (online) ou `intervalo_offline_s` (offline) |
 | `reservatorio/nivel` | 1 | não | sim | idem |
 | `autonomia` | 1 | não | sim | idem |
+| `ambiente` | 1 | não | sim | idem |
 | `eventos` | 1 | não | sim | a cada evento |
 | `estado` | 1 | **sim** | não | a cada `intervalo_telemetria_s` com MQTT conectado; LWT na queda |
 | `config` | 1 | **sim** | não | na conexão e a cada alteração |
@@ -66,6 +67,24 @@ Prefixo: `microclima/irrigacao`. O ESP32 **só publica** (usuário com permissã
 ```
 
 Sem dados suficientes: `"disponivel": false`, sem `dias_restantes`, e `motivo` começa com `"dados insuficientes: ..."` (vazão não calibrada, volume não informado, histórico curto ou nenhum consumo no período). Com a boia baixa: `disponivel: true`, `dias_restantes: 0`, `motivo: "reservatorio em nivel baixo"`.
+
+## `ambiente`
+
+```json
+{
+  "device_id": "esp32-irrigacao-01",
+  "msg_id": "12-3459",
+  "timestamp": "2026-09-23T15:30:00.000Z",
+  "ts_ms": 1790177400000,
+  "temperatura": 24.3,
+  "umidade_ar": 58.2,
+  "luminosidade": 450.0,
+  "sht31_ok": true,
+  "bh1750_ok": true
+}
+```
+
+Se o sensor SHT31 estiver ausente ou falhar na leitura (CRC ou comunicação), `temperatura` e `umidade_ar` são preenchidos com `null` e `sht31_ok` é `false`. Se o sensor BH1750 estiver ausente ou falhar, `luminosidade` é `null` e `bh1750_ok` é `false`. O sistema não trava, não reinicia e prossegue normalmente com o controle de rega dos vasos.
 
 ## `eventos`
 

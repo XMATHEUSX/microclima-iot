@@ -2,6 +2,7 @@
 #include <unity.h>
 #include <cmath>
 #include "sensors/soil_calc.h"
+#include "sensors/ambiente_calc.h"
 #include "irrigation/irrigation_logic.h"
 #include "autonomy/autonomy_calc.h"
 #include "storage/validacao.h"
@@ -262,6 +263,70 @@ void test_validacao_global() {
     TEST_ASSERT_FALSE(validar_global(gg).ok());
 }
 
+// ---------------- sensores ambientais (SHT31 / BH1750) ----------------
+void test_sht31_conversao_valida() {
+    // 0x6666 = 26214 -> temp ~25.0 °C, crc = 0x93
+    // 0x8000 = 32768 -> hum  ~50.0 %,  crc = 0xa2
+    uint8_t raw[6] = {0x66, 0x66, 0x93, 0x80, 0x00, 0xa2};
+    float t = 0, h = 0;
+    TEST_ASSERT_TRUE(converter_sht31(raw, t, h));
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 25.0f, t);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 50.0f, h);
+}
+
+void test_sht31_crc_invalido() {
+    uint8_t raw[6] = {0x66, 0x66, 0x00, 0x80, 0x00, 0xa2};  // CRC de temperatura incorreto
+    float t = 0, h = 0;
+    TEST_ASSERT_FALSE(converter_sht31(raw, t, h));
+}
+
+void test_bh1750_conversao_valida() {
+    uint8_t raw[2] = {0x04, 0xb0};  // 1200 / 1.2 = 1000.0 lux
+    float lux = 0;
+    TEST_ASSERT_TRUE(converter_bh1750(raw, lux));
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 1000.0f, lux);
+}
+
+void test_ambiente_sensores_ausentes() {
+    LeituraAmbiente amb = processar_leitura_ambiente(false, nullptr, false, nullptr);
+    TEST_ASSERT_FALSE(amb.sht31_ok);
+    TEST_ASSERT_FALSE(amb.bh1750_ok);
+    TEST_ASSERT_TRUE(std::isnan(amb.temperatura));
+    TEST_ASSERT_TRUE(std::isnan(amb.umidade_ar));
+    TEST_ASSERT_TRUE(std::isnan(amb.luminosidade));
+}
+
+void test_ambiente_apenas_sht31_presente() {
+    uint8_t raw[6] = {0x66, 0x66, 0x93, 0x80, 0x00, 0xa2};
+    LeituraAmbiente amb = processar_leitura_ambiente(true, raw, false, nullptr);
+    TEST_ASSERT_TRUE(amb.sht31_ok);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 25.0f, amb.temperatura);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 50.0f, amb.umidade_ar);
+    TEST_ASSERT_FALSE(amb.bh1750_ok);
+    TEST_ASSERT_TRUE(std::isnan(amb.luminosidade));
+}
+
+void test_ambiente_apenas_bh1750_presente() {
+    uint8_t raw[2] = {0x04, 0xb0};
+    LeituraAmbiente amb = processar_leitura_ambiente(false, nullptr, true, raw);
+    TEST_ASSERT_FALSE(amb.sht31_ok);
+    TEST_ASSERT_TRUE(std::isnan(amb.temperatura));
+    TEST_ASSERT_TRUE(amb.bh1750_ok);
+    TEST_ASSERT_FLOAT_WITHIN(0.1f, 1000.0f, amb.luminosidade);
+}
+
+void test_ambiente_ausente_nao_afeta_rega() {
+    // Sensor ambiental ausente ou falho não pode impedir nem interferir na rega
+    LeituraAmbiente amb = processar_leitura_ambiente(false, nullptr, false, nullptr);
+    TEST_ASSERT_FALSE(amb.sht31_ok);
+    TEST_ASSERT_FALSE(amb.bh1750_ok);
+
+    ControladorIrrigacao c(4);
+    auto s = c.passo(0, entradas(20, 60, 60, 60), cfg, g);
+    TEST_ASSERT_EQUAL_INT8(0, s.bomba_ligada);
+    TEST_ASSERT_TRUE(s.bomba_iniciada_agora);
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_conversao_limites);
@@ -288,5 +353,12 @@ int main(int, char**) {
     RUN_TEST(test_autonomia_lacuna_de_dias);
     RUN_TEST(test_validacao_vaso);
     RUN_TEST(test_validacao_global);
+    RUN_TEST(test_sht31_conversao_valida);
+    RUN_TEST(test_sht31_crc_invalido);
+    RUN_TEST(test_bh1750_conversao_valida);
+    RUN_TEST(test_ambiente_sensores_ausentes);
+    RUN_TEST(test_ambiente_apenas_sht31_presente);
+    RUN_TEST(test_ambiente_apenas_bh1750_presente);
+    RUN_TEST(test_ambiente_ausente_nao_afeta_rega);
     return UNITY_END();
 }
