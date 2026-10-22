@@ -92,7 +92,7 @@ Relé 3: NO (Normalmente Aberto) ─────► (+) bomba 3 (−) ──┼�
 Relé 4: NO (Normalmente Aberto) ─────► (+) bomba 4 (−) ──┘
 ```
 
-- **Alimentação e jumpers:** mantenha o jumper entre **VCC** e **JD-VCC** conectado caso utilize a mesma fonte de 5 V / 3 A para o ESP32 e a placa de relés. Se optar por fonte isolada para os relés, remova o jumper e alimente JD-VCC/GND com a fonte dos relés e VCC com o 3,3 V / 5 V do ESP32.
+- **Alimentação e jumpers:** o ESP32 trabalha em 3,3 V e o módulo em 5 V. Na opção **ativa em nível baixo**, o LED do optoacoplador fica entre VCC e IN; com VCC em 5 V e o GPIO em nível alto (3,3 V) sobram 1,7 V sobre o LED e o resistor, o que em alguns módulos basta para o relé ficar meio ligado ou tremer. A ligação recomendada é **remover o jumper VCC–JD-VCC**, alimentar **VCC com o 3V3 do ESP32** (lado lógico) e **JD-VCC com os 5 V da fonte** (bobinas). Assim o LED enxerga 3,3 V dos dois lados quando o GPIO está alto e desliga de verdade. Só mantenha o jumper (VCC = JD-VCC = 5 V) se o teste de bancada mostrar os relés totalmente desligados com o GPIO em alto.
 - **Diodo flyback opcional:** bombas DC são cargas indutivas e geram arcos elétricos ao abrir o contato do relé. Recomenda-se colocar um diodo de roda-livre (flyback), como 1N4007 ou 1N5819, em paralelo com os terminais de cada bomba, com o **catodo (faixa branca) voltado para o polo positivo** e o anodo no polo negativo.
 
 ### Atenção: polaridade de acionamento (Active LOW vs Active HIGH)
