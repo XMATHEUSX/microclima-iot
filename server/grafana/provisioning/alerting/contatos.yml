@@ -1,0 +1,30 @@
+# Ponto de contato e política de notificação dos alertas do Microclima.
+#
+# Canal: ntfy (https://ntfy.sh), o mesmo que o gastos-app usa. O tópico é um
+# segredo (quem souber o nome recebe e pode publicar), por isso fica no .env
+# como MICROCLIMA_NTFY_TOPIC e chega ao Grafana por variável de ambiente.
+# Para receber no celular: app ntfy -> assinar o tópico.
+#
+# O Grafana envia o JSON padrão de webhook; o ntfy monta título e mensagem
+# a partir dele com "tpl=yes" (templates do ntfy, Go text/template).
+
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: ntfy-microclima
+    receivers:
+      - uid: microclima-ntfy
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: "https://ntfy.sh/${MICROCLIMA_NTFY_TOPIC}?tpl=yes&title=Microclima%3A%20%7B%7B.title%7D%7D&message=%7B%7B.message%7D%7D&tags=potted_plant"
+          httpMethod: POST
+
+policies:
+  - orgId: 1
+    receiver: ntfy-microclima
+    group_by: ["alertname", "vaso_id"]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h

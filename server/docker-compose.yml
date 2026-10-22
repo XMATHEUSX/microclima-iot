@@ -119,6 +119,7 @@ services:
       INFLUX_TOKEN: ${INFLUX_TOKEN}
       INFLUX_ORG: ${INFLUX_ORG:-microclima}
       INFLUX_BUCKET: ${INFLUX_BUCKET:-microclima}
+      MICROCLIMA_NTFY_TOPIC: ${MICROCLIMA_NTFY_TOPIC:-}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro

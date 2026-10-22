@@ -1,8 +1,7 @@
 # Regras de alerta do Microclima (provisionadas; o Grafana só as relê na partida,
 # por isso scripts/deploy.sh recria o container).
 #
-# Não há ponto de contato nem política de notificação provisionados ainda: os
-# alertas aparecem só na tela Alerting do Grafana até que um canal seja definido.
+# Ponto de contato e política de notificação: contatos.yml (ntfy).
 #
 # Convenções: cada regra tem uma consulta Flux (A) que devolve 1.0 quando a
 # condição ruim é verdadeira e 0.0 caso contrário, e uma expressão (B) que

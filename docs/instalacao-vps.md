@@ -91,6 +91,8 @@ openssl s_client -connect mqtt.ficalscan.online:8883 -servername mqtt.ficalscan.
 Abra `https://grafana.ficalscan.online`, entre com `GRAFANA_USUARIO`/`GRAFANA_SENHA`
 e abra **Microclima → Microclima — Irrigação**.
 
+**Alertas:** quatro regras provisionadas (reservatório baixo, dispositivo offline, vaso seco por 2 h, rega sem resposta) notificam por ntfy. Instale o app ntfy no celular e assine o tópico `MICROCLIMA_NTFY_TOPIC` do `.env`. Enquanto nenhum ESP32 estiver conectado, o alerta de dispositivo offline fica disparado.
+
 ## 6. Configurar o ESP32
 
 Na página local do ESP32 → **Rede e MQTT**:
