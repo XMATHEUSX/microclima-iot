@@ -10,6 +10,13 @@ constexpr const char* DIR = "/fila";
 constexpr const char* ARQ_ESTADO = "/fila/estado";
 constexpr uint16_t SALVAR_A_CADA = 20;  // confirmações entre gravações do estado
 
+// LittleFS.open() em arquivo inexistente faz o core registrar um erro no serial;
+// como a fila consulta arquivos que podem não existir ainda, testa antes.
+File abrir_leitura(const String& arq) {
+    if (!LittleFS.exists(arq)) return File();
+    return LittleFS.open(arq, "r");
+}
+
 struct EstadoArquivo {
     uint32_t magic;
     uint32_t cabeca;
@@ -47,7 +54,7 @@ bool FilaOffline::iniciar() {
     }
 
     EstadoArquivo est{};
-    File fe = LittleFS.open(ARQ_ESTADO, "r");
+    File fe = abrir_leitura(ARQ_ESTADO);
     if (fe && fe.read((uint8_t*)&est, sizeof est) == sizeof est && est.magic == MAGIC) {
         cabeca_ = est.cabeca;
         deslocamento_ = est.deslocamento;
@@ -76,7 +83,7 @@ bool FilaOffline::iniciar() {
 void FilaOffline::recalcular_total() {
     bytes_total_ = 0;
     for (uint32_t i = cabeca_; i <= cauda_; ++i) {
-        File f = LittleFS.open(caminho(i), "r");
+        File f = abrir_leitura(caminho(i));
         if (f) { bytes_total_ += f.size(); f.close(); }
     }
 }
@@ -98,7 +105,7 @@ bool FilaOffline::enfileirar(const char* topico, const char* payload) {
     String arq = caminho(cauda_);
     size_t tam_atual = 0;
     {
-        File f = LittleFS.open(arq, "r");
+        File f = abrir_leitura(arq);
         if (f) { tam_atual = f.size(); f.close(); }
     }
     if (tam_atual > 0 && tam_atual + len > FILA_TAM_ARQUIVO) {
@@ -126,7 +133,7 @@ bool FilaOffline::enfileirar(const char* topico, const char* payload) {
 
 void FilaOffline::descartar_mais_antigo() {
     const String arq = caminho(cabeca_);
-    File f = LittleFS.open(arq, "r");
+    File f = abrir_leitura(arq);
     if (f) {
         const uint32_t tam = f.size();
         f.seek(deslocamento_);
@@ -148,7 +155,7 @@ bool FilaOffline::espiar(String& topico, String& payload) {
     if (!pronto_) return false;
     for (;;) {
         const String arq = caminho(cabeca_);
-        File f = LittleFS.open(arq, "r");
+        File f = abrir_leitura(arq);
         if (!f) {
             if (cabeca_ < cauda_) { cabeca_++; deslocamento_ = 0; continue; }
             return false;

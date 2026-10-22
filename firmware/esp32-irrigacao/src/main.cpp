@@ -44,6 +44,25 @@ void setup() {
         g_estado.boot = boot;
     }
     nvs::carregar_rede(s_rede);
+#ifdef MC_WIFI_SSID
+    // Semente opcional vinda da compilação (secrets.ini): só vale enquanto a
+    // NVS não tem Wi-Fi gravado; depois a página web manda.
+    if (s_rede.wifi_ssid[0] == 0) {
+        strlcpy(s_rede.wifi_ssid, MC_WIFI_SSID, sizeof s_rede.wifi_ssid);
+#ifdef MC_WIFI_SENHA
+        strlcpy(s_rede.wifi_senha, MC_WIFI_SENHA, sizeof s_rede.wifi_senha);
+#endif
+#ifdef MC_MQTT_HOST
+        strlcpy(s_rede.mqtt_host, MC_MQTT_HOST, sizeof s_rede.mqtt_host);
+#endif
+#ifdef MC_MQTT_USUARIO
+        strlcpy(s_rede.mqtt_usuario, MC_MQTT_USUARIO, sizeof s_rede.mqtt_usuario);
+        strlcpy(s_rede.device_id, MC_MQTT_USUARIO, sizeof s_rede.device_id);
+#endif
+        nvs::salvar_rede(s_rede);
+        Serial.println(F("[rede] configuracao inicial gravada a partir do secrets.ini"));
+    }
+#endif
 
     if (!LittleFS.begin(true)) Serial.println(F("[fs] falha ao montar o LittleFS"));
 

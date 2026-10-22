@@ -4,6 +4,7 @@
 .piolibdeps/
 .vscode/
 firmware/**/secrets.h
+firmware/**/secrets.ini
 firmware/**/data/ca.pem
 
 # Segredos e dados gerados na VPS

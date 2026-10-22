@@ -87,11 +87,15 @@ void manter_ambiente() {
 
     bool bh1750_lido = false;
     uint8_t bh1750_raw[2] = {0};
-    if (Wire.requestFrom((uint8_t)I2C_ADDR_BH1750, (uint8_t)2) == 2) {
+    // Sonda o endereço antes de ler: requestFrom em sensor ausente faz o core
+    // registrar "i2cRead returned Error 263" a cada ciclo.
+    Wire.beginTransmission(I2C_ADDR_BH1750);
+    const bool bh1750_ack = (Wire.endTransmission() == 0);
+    if (bh1750_ack && Wire.requestFrom((uint8_t)I2C_ADDR_BH1750, (uint8_t)2) == 2) {
         bh1750_raw[0] = Wire.read();
         bh1750_raw[1] = Wire.read();
         bh1750_lido = true;
-    } else {
+    } else if (bh1750_ack) {
         // Sensor reiniciado ou ligado depois do boot: reenvia o modo contínuo.
         Wire.beginTransmission(I2C_ADDR_BH1750);
         Wire.write(0x10);

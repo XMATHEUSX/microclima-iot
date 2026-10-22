@@ -95,6 +95,8 @@ e abra **Microclima → Microclima — Irrigação**.
 
 ## 6. Configurar o ESP32
 
+Atalho: `firmware/esp32-irrigacao/secrets.ini` (copiado de `secrets.ini.example`, fora do Git) grava Wi-Fi, broker e usuário na primeira gravação; aí só falta a senha do MQTT.
+
 Na página local do ESP32 → **Rede e MQTT**:
 
 | Campo | Valor |

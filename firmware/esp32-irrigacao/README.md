@@ -16,10 +16,13 @@ PlatformIO + framework Arduino (ESP32 core 2.x / ESP-IDF 4.4) com FreeRTOS. Arqu
 pip install platformio              # ou a extensão PlatformIO do VS Code
 
 ./scripts/baixar-ca.sh              # data/ca.pem (raízes Let's Encrypt, para MQTT/TLS)
-pio run -e esp32-1canal -t upload   # firmware
+cp secrets.ini.example secrets.ini  # opcional: Wi-Fi, broker e usuário MQTT já na 1ª gravação
 pio run -e esp32-1canal -t uploadfs # página web + ca.pem (LittleFS)
+pio run -e esp32-1canal -t upload   # firmware
 pio device monitor                  # 115200 baud
 ```
+
+Sem `secrets.ini`, o ESP32 abre o ponto de acesso `microclima-XXXX` (senha `MC_AP_SENHA`) e a configuração é feita em `http://192.168.4.1`. Com ele, a placa já entra na sua rede e a página fica em `http://microclima.local`; só falta digitar a **senha do MQTT** em *Rede e MQTT* (ela nunca vai para o `secrets.ini`). A semente vale só enquanto a NVS está vazia; depois, a página manda.
 
 Antes de gravar para uso real, troque `MC_AP_SENHA` e `MC_ADMIN_SENHA_PADRAO` no `platformio.ini` (e depois troque a senha da página por ela mesma).
 
