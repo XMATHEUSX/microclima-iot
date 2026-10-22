@@ -7,9 +7,10 @@
 # dentro da consulta Flux das regras. Se mudar INFLUX_BUCKET no .env, troque aqui.
 #
 # Convenções: cada regra tem uma consulta Flux (A) que devolve 1.0 quando a
-# condição ruim é verdadeira e 0.0 caso contrário, e uma expressão (B) que
-# compara com 0.5. Assim a lógica fica na consulta, legível, e a expressão só
-# transforma em "disparou / não disparou".
+# condição ruim é verdadeira e 0.0 caso contrário; B reduz a série ao último
+# valor (o Grafana só alerta sobre dados reduzidos) e C compara com 0.5. Assim
+# a lógica fica na consulta, legível, e as expressões só transformam em
+# "disparou / não disparou".
 
 apiVersion: 1
 
@@ -24,7 +25,7 @@ groups:
       # -----------------------------------------------------------------------
       - uid: microclima-alerta-balde-vazio
         title: Reservatório em nível baixo
-        condition: B
+        condition: C
         for: 1m
         data:
           - refId: A
@@ -43,8 +44,16 @@ groups:
           - refId: B
             datasourceUid: __expr__
             model:
-              type: threshold
+              type: reduce
               expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
               conditions:
                 - evaluator:
                     type: gt
@@ -66,7 +75,7 @@ groups:
       # -----------------------------------------------------------------------
       - uid: microclima-alerta-sem-reportar
         title: Dispositivo offline ou sem reportar há 15 minutos
-        condition: B
+        condition: C
         for: 1m
         data:
           - refId: A
@@ -85,8 +94,16 @@ groups:
           - refId: B
             datasourceUid: __expr__
             model:
-              type: threshold
+              type: reduce
               expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
               conditions:
                 - evaluator:
                     type: gt
@@ -109,7 +126,7 @@ groups:
       # -----------------------------------------------------------------------
       - uid: microclima-alerta-solo-seco-prolongado
         title: Vaso seco por 2 horas sem recuperar
-        condition: B
+        condition: C
         for: 5m
         data:
           - refId: A
@@ -138,8 +155,16 @@ groups:
           - refId: B
             datasourceUid: __expr__
             model:
-              type: threshold
+              type: reduce
               expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
               conditions:
                 - evaluator:
                     type: gt
@@ -158,7 +183,7 @@ groups:
       # -----------------------------------------------------------------------
       - uid: microclima-alerta-rega-sem-resposta
         title: Rega sem resposta (vaso bloqueado em falha)
-        condition: B
+        condition: C
         for: 1m
         data:
           - refId: A
@@ -177,8 +202,16 @@ groups:
           - refId: B
             datasourceUid: __expr__
             model:
-              type: threshold
+              type: reduce
               expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
               conditions:
                 - evaluator:
                     type: gt
