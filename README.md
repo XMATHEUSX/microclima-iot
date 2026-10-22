@@ -18,7 +18,7 @@ Sensores de umidade (4) + boia
 | Pasta | Conteúdo |
 |---|---|
 | [`firmware/esp32-irrigacao`](firmware/esp32-irrigacao) | Firmware PlatformIO (Arduino + FreeRTOS), página web e testes unitários |
-| [`infraestrutura`](infraestrutura) | `docker-compose.yml`, Mosquitto, Telegraf, InfluxDB, Grafana (dashboard provisionado), scripts |
+| [`server`](server) | `docker-compose.yml`, Mosquitto, Telegraf, InfluxDB, Grafana (dashboard provisionado), scripts para o servidor pessoal |
 | [`docs`](docs) | Arquitetura, tópicos MQTT, configuração, calibração, offline, testes, instalação da VPS |
 | [`docs/handoff.md`](docs/handoff.md) | Especificação original do projeto (objetivo, escopo, critérios de aceite) |
 | [`docs/apresentacao`](docs/apresentacao) | Slides do pitch |
@@ -107,16 +107,20 @@ Passo a passo em [docs/calibracao.md](docs/calibracao.md).
 
 ## 12. Como executar os serviços na VPS?
 
+Os serviços rodam no servidor pessoal, compartilhado com outros projetos e com um Caddy já existente que faz o HTTPS. A pasta [`server/`](server) segue as convenções desse servidor (`/opt/microclima`, `.env` fora do Git, backups em `/opt/backups`, cron etiquetado).
+
 ```bash
-cd infraestrutura
-cp .env.example .env               # trocar domínios, senhas e token
+cd server
+./scripts/deploy.sh                # do seu computador: rsync para /opt/microclima
+# no servidor, em /opt/microclima:
+cp .env.example .env               # senhas e token
 ./scripts/criar-usuarios-mqtt.sh   # gera mosquitto/passwd
-docker compose up -d caddy         # emite os certificados
+# acrescentar server/Caddyfile ao Caddy compartilhado e recarregar
 ./scripts/copiar-certificados.sh   # entrega o certificado ao Mosquitto
 docker compose up -d
 ```
 
-Guia completo (DNS, firewall, renovação do certificado): [docs/instalacao-vps.md](docs/instalacao-vps.md).
+Guia completo (DNS na Cloudflare, Caddy compartilhado, firewall, cron de certificado e backup): [docs/instalacao-vps.md](docs/instalacao-vps.md).
 
 ## 13. Como visualizar os dados no Grafana?
 
@@ -125,7 +129,7 @@ Acesse `https://<GRAFANA_DOMINIO>` com o usuário do `.env`. O dashboard **Micro
 ## 14. Como reproduzir os testes do MVP?
 
 - **Testes unitários (no PC, sem hardware):** `cd firmware/esp32-irrigacao && pio test -e native`
-- **Pipeline de dados sem hardware:** `infraestrutura/scripts/simular-dispositivo.sh`
+- **Pipeline de dados sem hardware:** `server/scripts/simular-dispositivo.sh`
 - **Testes de bancada e o teste de 72 h:** roteiro com critérios de aprovação em [docs/testes.md](docs/testes.md), mapeado para cada critério de aceite do MVP.
 
 ## 15. Como reproduzir o teste MQTT da Aula 5?

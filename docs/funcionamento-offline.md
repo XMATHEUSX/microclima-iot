@@ -36,7 +36,7 @@ A entrega é "pelo menos uma vez": após um reboot ou uma queda entre o PUBLISH 
 2. o Telegraf usa `ts_ms` como timestamp do ponto;
 3. no InfluxDB, um ponto com a mesma medição + tags + timestamp **sobrescreve** o anterior.
 
-O `msg_id` (`<boot>-<sequência>`) é gravado como campo, permitindo auditar: `count()` de `msg_id` por série deve ser igual ao número de `msg_id` distintos. O teste está em [testes.md](testes.md#3-bancada-e-campo) (T8) e o script `infraestrutura/scripts/simular-dispositivo.sh` demonstra isso reenviando o mesmo evento.
+O `msg_id` (`<boot>-<sequência>`) é gravado como campo, permitindo auditar: `count()` de `msg_id` por série deve ser igual ao número de `msg_id` distintos. O teste está em [testes.md](testes.md#3-bancada-e-campo) (T8) e o script `server/scripts/simular-dispositivo.sh` demonstra isso reenviando o mesmo evento.
 
 ## Relógio
 

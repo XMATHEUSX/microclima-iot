@@ -1,38 +1,36 @@
-# Microclima IoT — serviços da VPS (Hetzner)
+# Microclima IoT — serviços no servidor pessoal (compartilhado com outros projetos)
 #
-#   ESP32 --MQTT/TLS:8883--> Mosquitto --(rede interna)--> Telegraf --> InfluxDB <-- Grafana <--HTTPS:443-- navegador
+#   ESP32 --MQTT/TLS:8883--> Mosquitto --(rede interna)--> Telegraf --> InfluxDB <-- Grafana <--HTTPS-- Caddy compartilhado
 #
-# Portas públicas: 80/443 (Caddy: HTTPS do Grafana e emissão dos certificados)
-#                  8883     (MQTT com TLS, somente com usuário/senha)
+# Este compose NÃO sobe um Caddy próprio: o servidor já tem um Caddy
+# compartilhado (projeto gastos-app, /opt/gastos-app/Caddyfile) que faz HTTPS
+# para todos os projetos. O Grafana é publicado só em 172.17.0.1 (gateway da
+# bridge padrão do Docker), por onde esse Caddy o alcança — mesmo padrão dos
+# outros projetos do servidor. O bloco a acrescentar no Caddyfile está em
+# ./Caddyfile.
+#
+# Porta pública: 8883 (MQTT com TLS, somente com usuário/senha).
 # InfluxDB fica restrito a 127.0.0.1 (acesso administrativo por túnel SSH).
 #
 # Uso (detalhes em ../docs/instalacao-vps.md):
 #       cp .env.example .env  &&  editar .env
 #       ./scripts/criar-usuarios-mqtt.sh
-#       docker compose up -d caddy                # emite os certificados
+#       (acrescentar ./Caddyfile ao Caddy compartilhado e recarregar)
 #       ./scripts/copiar-certificados.sh          # entrega o certificado ao Mosquitto
 #       docker compose up -d
 
 name: microclima
 
-services:
-  caddy:
-    image: caddy:2.8
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      GRAFANA_DOMINIO: ${GRAFANA_DOMINIO}
-      MQTT_DOMINIO: ${MQTT_DOMINIO}
-      ACME_EMAIL: ${ACME_EMAIL}
-    volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
 
+services:
   mosquitto:
     image: eclipse-mosquitto:2.0
+    container_name: microclima-mosquitto
     restart: unless-stopped
     ports:
       - "8883:8883"
@@ -50,9 +48,12 @@ services:
     environment:
       TELEGRAF_MQTT_USUARIO: ${TELEGRAF_MQTT_USUARIO:-telegraf}
       TELEGRAF_MQTT_SENHA: ${TELEGRAF_MQTT_SENHA}
+    mem_limit: 256m
+    logging: *default-logging
 
   influxdb:
     image: influxdb:2.7
+    container_name: microclima-influxdb
     restart: unless-stopped
     ports:
       - "127.0.0.1:8086:8086"
@@ -72,9 +73,12 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+    mem_limit: 1g
+    logging: *default-logging
 
   telegraf:
     image: telegraf:1.32
+    container_name: microclima-telegraf
     restart: unless-stopped
     depends_on:
       influxdb:
@@ -89,15 +93,20 @@ services:
       INFLUX_BUCKET: ${INFLUX_BUCKET:-microclima}
     volumes:
       - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+    mem_limit: 256m
+    logging: *default-logging
 
   grafana:
     image: grafana/grafana-oss:11.4.0
+    container_name: microclima-grafana
     restart: unless-stopped
     depends_on:
       - influxdb
     ports:
-      # Só em 127.0.0.1: acesso público passa pelo Caddy (HTTPS).
-      - "127.0.0.1:3000:3000"
+      # Só na bridge padrão do Docker: é por aqui que o Caddy compartilhado
+      # chega (reverse_proxy 172.17.0.1:3000). Publicar em 0.0.0.0 exporia o
+      # Grafana em HTTP direto na internet, por fora do Caddy e do ufw.
+      - "172.17.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USUARIO:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_SENHA}
@@ -112,10 +121,10 @@ services:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    mem_limit: 512m
+    logging: *default-logging
 
 volumes:
-  caddy_data:
-  caddy_config:
   mosquitto_data:
   influxdb_data:
   influxdb_config:

@@ -1,0 +1,37 @@
+# server — serviços do Microclima no servidor pessoal
+
+Mosquitto (MQTT/TLS), Telegraf, InfluxDB 2 e Grafana em Docker Compose, no
+servidor pessoal compartilhado com outros projetos (`/opt/<projeto>`). O
+servidor já tem um **Caddy compartilhado** que faz HTTPS para todos; por isso
+este compose não sobe Caddy nenhum.
+
+```text
+ESP32 ──mqtts://mqtt.ficalscan.online:8883──► Mosquitto ──► Telegraf ──► InfluxDB ◄── Grafana ◄── Caddy compartilhado ◄── https://grafana.ficalscan.online
+```
+
+| Arquivo | Função |
+|---|---|
+| `docker-compose.yml` | os quatro serviços; Grafana publicado em `172.17.0.1:3000` para o Caddy, InfluxDB em `127.0.0.1:8086`, Mosquitto em `0.0.0.0:8883` |
+| `Caddyfile` | bloco a **colar em `/opt/gastos-app/Caddyfile`** (o Caddy compartilhado). É referência, não é montado em lugar nenhum |
+| `.env.example` | domínios, senhas e token; copiar para `.env` no servidor |
+| `mosquitto/` | `mosquitto.conf` (8883 TLS + 1883 interno), `acl`, `certs/` (preenchida pelo script) |
+| `telegraf/telegraf.conf` | cinco consumidores MQTT → medições do InfluxDB |
+| `grafana/` | datasource e dashboard provisionados |
+| `scripts/deploy.sh` | **roda no seu computador**: rsync para `/opt/microclima` + `docker compose up -d` |
+| `scripts/criar-usuarios-mqtt.sh` | gera `mosquitto/passwd` com hash a partir do `.env` |
+| `scripts/copiar-certificados.sh` | copia o certificado do nome MQTT do volume do Caddy compartilhado para o Mosquitto e dá SIGHUP (cron diário) |
+| `scripts/backup.sh` | InfluxDB + Grafana para `/opt/backups/microclima` (cron diário) |
+| `scripts/simular-dispositivo.sh` | publica mensagens no formato do firmware para testar o pipeline sem ESP32 |
+
+Passo a passo completo, incluindo DNS, Caddy, firewall e cron: [docs/instalacao-vps.md](../docs/instalacao-vps.md).
+
+## Comandos do dia a dia (no servidor, em `/opt/microclima`)
+
+```bash
+docker compose ps                                  # estado
+docker compose logs -f mosquitto telegraf          # chegada das mensagens
+docker compose exec mosquitto mosquitto_sub -h localhost -p 1883 \
+  -u telegraf -P "$TELEGRAF_MQTT_SENHA" -t 'microclima/irrigacao/#' -v   # ao vivo
+./scripts/simular-dispositivo.sh                   # dados de teste
+./scripts/backup.sh manual                         # backup fora de hora
+```

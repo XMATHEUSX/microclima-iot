@@ -14,7 +14,7 @@ pio test -e native
 ## 2. Integração da nuvem (sem ESP32)
 
 ```bash
-cd infraestrutura
+cd server
 docker compose up -d mosquitto influxdb telegraf grafana
 ./scripts/simular-dispositivo.sh
 ```

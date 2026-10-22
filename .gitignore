@@ -7,12 +7,12 @@ firmware/**/secrets.h
 firmware/**/data/ca.pem
 
 # Segredos e dados gerados na VPS
-infraestrutura/.env
-infraestrutura/mosquitto/passwd
-infraestrutura/mosquitto/certs/*.pem
-infraestrutura/mosquitto/certs/*.novo
-infraestrutura/mosquitto/data/
-infraestrutura/mosquitto/log/
+server/.env
+server/mosquitto/passwd
+server/mosquitto/certs/*.pem
+server/mosquitto/certs/*.novo
+server/mosquitto/data/
+server/mosquitto/log/
 
 # Sistema
 .DS_Store

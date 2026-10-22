@@ -1,0 +1,28 @@
+# Microclima — bloco para o Caddy COMPARTILHADO do servidor.
+#
+# Este arquivo é só referência (como o Caddyfile dos outros projetos em /opt).
+# O arquivo vivo é /opt/gastos-app/Caddyfile: acrescente os dois sites abaixo
+# lá e recarregue sem derrubar os outros sites:
+#
+#   docker exec -w /etc/caddy caddy caddy reload
+#
+# O Caddy emite e renova os dois certificados. O do Grafana ele mesmo usa; o do
+# nome MQTT é copiado para o Mosquitto por scripts/copiar-certificados.sh.
+
+grafana.ficalscan.online {
+    # Grafana do Microclima, publicado em 172.17.0.1:3000 (ver docker-compose.yml)
+    reverse_proxy 172.17.0.1:3000
+    encode gzip zstd
+
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy strict-origin-when-cross-origin
+        -Server
+    }
+}
+
+mqtt.ficalscan.online {
+    # Só existe para o Caddy emitir/renovar o certificado que o Mosquitto usa
+    # na porta 8883. Não há HTTP aqui.
+    respond "Microclima MQTT: use mqtts://mqtt.ficalscan.online:8883" 200
+}
