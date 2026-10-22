@@ -1,0 +1,182 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: Microclima
+    folder: Microclima
+    interval: 1m
+    rules:
+      # -----------------------------------------------------------------------
+      # 1. Balde vazio
+      # -----------------------------------------------------------------------
+      - uid: microclima-alerta-balde-vazio
+        title: Balde Vazio (Reservatório Baixo)
+        condition: B
+        for: 1m
+        data:
+          - refId: A
+            datasourceUid: influxdb-microclima
+            relativeTimeRange:
+              from: 300
+              to: 0
+            model:
+              query: |
+                from(bucket: "${INFLUX_BUCKET}")
+                  |> range(start: -5m)
+                  |> filter(fn: (r) => r._measurement == "reservatorio" and r._field == "nivel_baixo")
+                  |> last()
+                  |> map(fn: (r) => ({_time: r._time, _value: if r._value then 1.0 else 0.0}))
+          - refId: B
+            datasourceUid: "-100"
+            model:
+              type: classic_conditions
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.5]
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+              expression: A
+        annotations:
+          summary: "Reservatório de irrigação em nível baixo"
+          description: "A boia detectou nível baixo de água no balde. Todas as bombas foram bloqueadas preventivamente."
+        labels:
+          severity: critical
+          sistema: microclima
+        noDataState: OK
+        execErrState: Error
+
+      # -----------------------------------------------------------------------
+      # 2. Dispositivo sem reportar há mais de 15 minutos
+      # -----------------------------------------------------------------------
+      - uid: microclima-alerta-sem-reportar
+        title: Dispositivo sem reportar há mais de 15 minutos
+        condition: B
+        for: 2m
+        data:
+          - refId: A
+            datasourceUid: influxdb-microclima
+            relativeTimeRange:
+              from: 1200
+              to: 0
+            model:
+              query: |
+                from(bucket: "${INFLUX_BUCKET}")
+                  |> range(start: -20m)
+                  |> filter(fn: (r) => r._measurement == "estado" and r._field == "online")
+                  |> count()
+          - refId: B
+            datasourceUid: "-100"
+            model:
+              type: classic_conditions
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1.0]
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+              expression: A
+        annotations:
+          summary: "Dispositivo ESP32 sem comunicação"
+          description: "Nenhuma telemetria recebida do ESP32 nos últimos 15 a 20 minutos. Verifique a alimentação e o sinal Wi-Fi."
+        labels:
+          severity: warning
+          sistema: microclima
+        noDataState: Alerting
+        execErrState: Error
+
+      # -----------------------------------------------------------------------
+      # 3. Solo abaixo do limiar por tempo prolongado
+      # -----------------------------------------------------------------------
+      - uid: microclima-alerta-solo-seco-prolongado
+        title: Solo abaixo do limiar seco por tempo prolongado
+        condition: B
+        for: 10m
+        data:
+          - refId: A
+            datasourceUid: influxdb-microclima
+            relativeTimeRange:
+              from: 7200
+              to: 0
+            model:
+              query: |
+                from(bucket: "${INFLUX_BUCKET}")
+                  |> range(start: -2h)
+                  |> filter(fn: (r) => r._measurement == "umidade" and (r._field == "umidade" or r._field == "limite_seco"))
+                  |> pivot(rowKey: ["_time", "vaso_id"], columnKey: ["_field"], valueColumn: "_value")
+                  |> filter(fn: (r) => exists r.umidade and exists r.limite_seco and r.umidade < r.limite_seco)
+                  |> count(column: "umidade")
+          - refId: B
+            datasourceUid: "-100"
+            model:
+              type: classic_conditions
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [5.0]
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+              expression: A
+        annotations:
+          summary: "Vaso seco por mais de 2 horas"
+          description: "Um ou mais vasos permanecem com umidade abaixo do limite seco por mais de 2 horas. Verifique se o vaso está bloqueado em falha ou se a água acabou."
+        labels:
+          severity: warning
+          sistema: microclima
+        noDataState: OK
+        execErrState: Error
+
+      # -----------------------------------------------------------------------
+      # 4. Rega acionada sem subida da umidade (falha sem resposta)
+      # -----------------------------------------------------------------------
+      - uid: microclima-alerta-rega-sem-resposta
+        title: Rega acionada sem subida da umidade (Falha sem resposta)
+        condition: B
+        for: 1m
+        data:
+          - refId: A
+            datasourceUid: influxdb-microclima
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            model:
+              query: |
+                from(bucket: "${INFLUX_BUCKET}")
+                  |> range(start: -1h)
+                  |> filter(fn: (r) => r._measurement == "eventos" and r.evento == "falha_sem_resposta")
+                  |> count()
+          - refId: B
+            datasourceUid: "-100"
+            model:
+              type: classic_conditions
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.5]
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+              expression: A
+        annotations:
+          summary: "Bomba acionada repetidamente sem resposta da umidade"
+          description: "O vaso atingiu o número máximo de pulsos sem recuperar a umidade de retorno e foi bloqueado por segurança. Possível mangueira desconectada, entupimento ou sensor fora da terra."
+        labels:
+          severity: critical
+          sistema: microclima
+        noDataState: OK
+        execErrState: Error

@@ -26,6 +26,11 @@ for i in $(seq 0 11); do
     "{\"device_id\":\"$D\",\"msg_id\":\"sim$R-n-$i\",\"timestamp\":\"$(iso $ts)\",\"ts_ms\":$ts,\"boia\":\"normal\",\"nivel_baixo\":false}"
   pub "microclima/irrigacao/autonomia" \
     "{\"device_id\":\"$D\",\"msg_id\":\"sim$R-a-$i\",\"timestamp\":\"$(iso $ts)\",\"ts_ms\":$ts,\"disponivel\":true,\"dias_restantes\":$(( 12 - i / 4 )).5,\"agua_util_ml\":$(( 4000 - i * 25 )),\"consumo_medio_diario_ml\":310.0,\"consumo_hoje_ml\":$(( i * 25 )),\"dias_historico\":3,\"acionamentos_sem_vazao\":0,\"motivo\":\"estimativa\"}"
+  temp=$(awk -v i="$i" 'BEGIN{printf "%.1f", 22.5 + i*0.3}')
+  umid_ar=$(awk -v i="$i" 'BEGIN{printf "%.1f", 62.0 - i*0.5}')
+  lum=$(awk -v i="$i" 'BEGIN{printf "%.0f", 350 + i*45}')
+  pub "microclima/irrigacao/ambiente" \
+    "{\"device_id\":\"$D\",\"msg_id\":\"sim$R-amb-$i\",\"timestamp\":\"$(iso $ts)\",\"ts_ms\":$ts,\"temperatura\":$temp,\"umidade_ar\":$umid_ar,\"luminosidade\":$lum,\"sht31_ok\":true,\"bh1750_ok\":true}"
 done
 
 ts=$(( agora_ms - 600000 ))
