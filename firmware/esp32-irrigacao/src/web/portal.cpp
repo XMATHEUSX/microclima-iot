@@ -31,6 +31,13 @@ uint32_t s_reiniciar_em = 0;
 // de usuário/senha na primeira alteração e guarda para as seguintes.
 bool autenticar() {
     if (s_srv.authenticate("admin", s_rede->admin_senha)) return true;
+    // A página (fetch, com X-Requested-With) trata o 401 na própria tela de
+    // senha; sem o cabeçalho WWW-Authenticate o navegador não abre o popup
+    // nativo. curl e acesso direto continuam recebendo o desafio Basic.
+    if (s_srv.hasHeader("X-Requested-With")) {
+        s_srv.send(401, "application/json", "{\"erros\":[\"senha necessaria\"]}");
+        return false;
+    }
     s_srv.requestAuthentication(BASIC_AUTH, "microclima");
     return false;
 }
@@ -400,6 +407,8 @@ void h_post_rede() {
 
 void iniciar(ConfigRede& rede) {
     s_rede = &rede;
+    static const char* cabecalhos[] = {"X-Requested-With"};
+    s_srv.collectHeaders(cabecalhos, 1);  // Authorization já é coletado por padrão
     s_srv.on("/", HTTP_GET, h_index);
     s_srv.on("/api/status", HTTP_GET, h_status);
     s_srv.on("/api/config", HTTP_GET, h_get_config);

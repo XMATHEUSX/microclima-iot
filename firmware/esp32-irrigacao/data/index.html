@@ -24,6 +24,7 @@ button.sec{background:transparent;color:var(--ac)}button:disabled{opacity:.5;cur
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:10px}.row>*{flex:1;min-width:120px}
 .msg{margin-top:8px;font-size:13px}.msg.err{color:var(--err)}.msg.ok{color:var(--ok)}
 details summary{cursor:pointer;color:var(--mut);margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px}.modal.on{display:flex}.modal .card{width:min(380px,100%)}
 table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border-bottom:1px solid var(--bd)}td:last-child{text-align:right}
 </style>
 </head>
@@ -57,6 +58,16 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border
       <button onclick="enviarVolume(true)">Registrar reposição</button>
     </div>
     <div id="msg-res" class="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Ambiente</h2>
+    <div class="grid">
+      <div><div class="mut">Temperatura</div><div id="amb-temp" class="big">—</div></div>
+      <div><div class="mut">Umidade do ar</div><div id="amb-umid" class="big">—</div></div>
+      <div><div class="mut">Luminosidade</div><div id="amb-lux" class="big">—</div></div>
+    </div>
+    <p id="amb-nota" class="mut"></p>
   </section>
 
   <section>
@@ -100,12 +111,59 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border
   <section class="card mut" id="rodape"></section>
 </main>
 
+<div class="modal" id="login">
+  <div class="card">
+    <h2>Senha da página</h2>
+    <p class="mut">Ver é livre para quem está na rede; alterar pede a senha do usuário <b>admin</b>.</p>
+    <label>Senha</label><input id="login-senha" type="password" autocomplete="current-password">
+    <div class="row"><button onclick="confirmarLogin()">Entrar</button><button class="sec" onclick="cancelarLogin()">Cancelar</button></div>
+    <div id="login-msg" class="msg"></div>
+  </div>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 let cfg = null, status = null, editando = false;
 
-async function api(url, corpo) {
-  const r = await fetch(url, corpo === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(corpo)});
+// Senha: só as alterações (POST) exigem. Guardada na sessão da aba; o firmware
+// responde 401 em JSON (sem popup do navegador) e a tela própria pede a senha.
+let credencial = sessionStorage.getItem('mc_auth') || null;
+let loginPendente = null;
+function pedirSenha(erro) {
+  return new Promise((resolve, reject) => {
+    loginPendente = {resolve, reject};
+    $('login-msg').textContent = erro || '';
+    $('login-senha').value = '';
+    $('login').classList.add('on');
+    $('login-senha').focus();
+  });
+}
+function confirmarLogin() {
+  const s = $('login-senha').value;
+  if (!s || !loginPendente) return;
+  credencial = 'Basic ' + btoa('admin:' + s);
+  sessionStorage.setItem('mc_auth', credencial);
+  $('login').classList.remove('on');
+  loginPendente.resolve(); loginPendente = null;
+}
+function cancelarLogin() {
+  $('login').classList.remove('on');
+  if (loginPendente) { loginPendente.reject(new Error('alteração cancelada')); loginPendente = null; }
+}
+
+async function api(url, corpo, tentativa = 0) {
+  const headers = {'X-Requested-With': 'fetch'};
+  if (corpo !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    if (credencial) headers['Authorization'] = credencial;
+  }
+  const r = await fetch(url, corpo === undefined ? {headers} : {method: 'POST', headers, body: JSON.stringify(corpo)});
+  if (r.status === 401 && corpo !== undefined && tentativa < 3) {
+    const tinha = credencial !== null;
+    credencial = null; sessionStorage.removeItem('mc_auth');
+    await pedirSenha(tinha ? 'senha incorreta' : '');
+    return api(url, corpo, tentativa + 1);
+  }
   let j = {}; try { j = await r.json(); } catch (_) {}
   if (!r.ok) throw new Error((j.erros || ['erro HTTP ' + r.status]).join('; '));
   return j;
@@ -173,6 +231,12 @@ function renderStatus() {
     const cls = v.estado === 'falha' || !v.sensor_ok ? 'err' : (v.estado === 'regando' ? 'warn' : 'ok');
     pill($(`v${v.vaso_id}-estado`), v.estado, cls);
   }
+  const am = s.ambiente || {};
+  $('amb-temp').textContent = am.sht31_ok ? am.temperatura.toFixed(1) + ' °C' : '—';
+  $('amb-umid').textContent = am.sht31_ok ? am.umidade_ar.toFixed(1) + ' %' : '—';
+  $('amb-lux').textContent = am.bh1750_ok ? Math.round(am.luminosidade) + ' lux' : '—';
+  $('amb-nota').textContent = (am.sht31_ok ? '' : 'SHT31 (temperatura e umidade do ar) ausente ou com falha. ') +
+    (am.bh1750_ok ? '' : 'BH1750 (luminosidade) ausente ou com falha.');
   const a = s.autonomia;
   if (a.disponivel) {
     $('au-dias').textContent = a.dias_restantes.toFixed(1) + ' dias';
@@ -306,6 +370,8 @@ async function salvarRede() {
 async function atualizar() {
   try { status = await api('/api/status'); renderStatus(); } catch (e) { pill($('st-mqtt'), 'sem resposta do ESP32', 'err'); }
 }
+
+$('login-senha').addEventListener('keydown', e => { if (e.key === 'Enter') confirmarLogin(); });
 
 (async () => {
   cfg = await api('/api/config');

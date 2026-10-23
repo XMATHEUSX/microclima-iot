@@ -61,6 +61,10 @@ constexpr uint32_t BOIA_DEBOUNCE_MS = 2000;              // estado precisa ficar
 constexpr uint16_t SENSOR_MV_MIN_VALIDO = 150;
 constexpr uint16_t SENSOR_MV_MAX_VALIDO = 3150;
 constexpr uint8_t SENSOR_AMOSTRAS = 15;                  // mediana de N leituras
+// Histerese da validade: fora da faixa cai na hora; para voltar, precisa ficar
+// dentro da faixa com esta margem por N leituras seguidas (N x 2 s).
+constexpr uint16_t SENSOR_MV_HISTERESE = 100;
+constexpr uint8_t SENSOR_LEITURAS_RECUPERAR = 3;
 
 // Período das tarefas
 constexpr uint32_t PERIODO_CONTROLE_MS = 200;

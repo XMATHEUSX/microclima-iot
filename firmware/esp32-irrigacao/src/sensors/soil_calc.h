@@ -46,6 +46,40 @@ inline LeituraSolo converter_leitura(uint16_t mv, uint16_t cal_seco_mv, uint16_t
     return r;
 }
 
+// Validade do sensor com histerese. Uma leitura fora da faixa elétrica derruba
+// a validade na hora (segurança: não regar com sensor duvidoso). Para voltar a
+// valer, a leitura precisa ficar dentro da faixa COM margem
+// (SENSOR_MV_HISTERESE) por SENSOR_LEITURAS_RECUPERAR leituras seguidas. Sem
+// isso, um fio rompido que flutua perto do limite gera dezenas de eventos
+// sensor_falha/sensor_recuperado por hora.
+class ValidadeSensor {
+public:
+    bool atualizar(uint16_t mv) {
+        if (mv < SENSOR_MV_MIN_VALIDO || mv > SENSOR_MV_MAX_VALIDO) {
+            valida_ = false;
+            seguidas_ = 0;
+            return false;
+        }
+        if (valida_) return true;
+        const bool com_margem = mv >= SENSOR_MV_MIN_VALIDO + SENSOR_MV_HISTERESE &&
+                                mv <= SENSOR_MV_MAX_VALIDO - SENSOR_MV_HISTERESE;
+        if (!com_margem) {
+            seguidas_ = 0;
+            return false;
+        }
+        if (++seguidas_ >= SENSOR_LEITURAS_RECUPERAR) {
+            valida_ = true;
+            seguidas_ = 0;
+        }
+        return valida_;
+    }
+    bool valida() const { return valida_; }
+
+private:
+    bool valida_ = true;  // começa válido: sensor bom no boot não gera evento
+    uint8_t seguidas_ = 0;
+};
+
 // Filtro de estabilidade para a boia: só troca de estado após permanecer
 // igual por `estavel_ms`. Começa em "baixo" (seguro) até a primeira confirmação.
 class Debounce {

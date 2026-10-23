@@ -4,7 +4,7 @@
 
 1. Grave firmware e página (ver [firmware/esp32-irrigacao/README.md](../firmware/esp32-irrigacao/README.md)).
 2. Sem Wi-Fi configurado, o ESP32 abre a rede **`microclima-XXXX`** (senha definida em `MC_AP_SENHA` no `platformio.ini`, padrão `microclima123`).
-3. Conecte-se e abra `http://192.168.4.1`. A página abre e mostra o estado **sem senha**; ao salvar qualquer alteração o navegador pede usuário **`admin`** e a senha inicial `MC_ADMIN_SENHA_PADRAO` (padrão `microclima`).
+3. Conecte-se e abra `http://192.168.4.1`. A página abre e mostra o estado **sem senha**; ao salvar qualquer alteração a própria página pede a senha do usuário **`admin`** (inicial: `MC_ADMIN_SENHA_PADRAO`, padrão `microclima`) e a guarda enquanto a aba estiver aberta.
 4. Em **Rede e MQTT**, preencha Wi-Fi, broker, usuário/senha MQTT e **troque a senha da página** (mínimo 8 caracteres). Salvar reinicia o ESP32.
 5. Depois disso, acesse por `http://microclima.local` ou pelo IP mostrado no monitor serial.
 
@@ -60,7 +60,7 @@ Regras do histórico diário:
 
 ## API (para scripts)
 
-As rotas `GET` (página, `/api/status`, `/api/config`, `/api/rede`) são abertas na rede local e não devolvem senhas. As rotas `POST` exigem `admin` + senha.
+As rotas `GET` (página, `/api/status`, `/api/config`, `/api/rede`) são abertas na rede local e não devolvem senhas. As rotas `POST` exigem `admin` + senha (HTTP Basic). Para chamadas com o cabeçalho `X-Requested-With`, como as da própria página, o 401 vem em JSON sem `WWW-Authenticate`, para o navegador não abrir o popup nativo.
 
 ```bash
 H=http://microclima.local; A='admin:SUA_SENHA'; J='Content-Type: application/json'

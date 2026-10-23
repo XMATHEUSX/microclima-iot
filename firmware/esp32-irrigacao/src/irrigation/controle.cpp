@@ -41,6 +41,7 @@ void tarefa(void*) {
     uint16_t mv[MAX_VASOS] = {0};
     int8_t sensor_ok_ant[MAX_VASOS];
     for (uint8_t i = 0; i < MAX_VASOS; ++i) { umidade[i] = NAN; sensor_ok_ant[i] = -1; }
+    ValidadeSensor validade[MAX_VASOS];
 
     TesteEmAndamento teste;
     uint32_t ultima_leitura = 0;
@@ -72,9 +73,11 @@ void tarefa(void*) {
             ultima_leitura = agora;
             for (uint8_t i = 0; i < NUM_VASOS; ++i) {
                 mv[i] = sensores::ler_umidade_mv(i);
+                const bool eletricamente_ok = validade[i].atualizar(mv[i]);  // com histerese
                 const LeituraSolo l = converter_leitura(mv[i], cfg[i].cal_seco_mv, cfg[i].cal_molhado_mv);
-                umidade[i] = l.umidade;
-                const int8_t ok = l.valida ? 1 : 0;
+                const bool valida = eletricamente_ok && l.valida;
+                umidade[i] = valida ? l.umidade : NAN;
+                const int8_t ok = valida ? 1 : 0;
                 if (ok != sensor_ok_ant[i] && !(sensor_ok_ant[i] == -1 && ok == 1)) {
                     Evento e;
                     e.tipo = ok ? TipoEvento::SensorRecuperado : TipoEvento::SensorFalha;

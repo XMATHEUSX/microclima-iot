@@ -334,6 +334,36 @@ void test_sht31_extremos_da_escala() {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 100.0f, h);
 }
 
+void test_validade_sensor_histerese() {
+    ValidadeSensor v;
+    TEST_ASSERT_TRUE(v.atualizar(1800));   // sensor normal
+    TEST_ASSERT_FALSE(v.atualizar(140));   // fio solto: cai na hora
+    TEST_ASSERT_FALSE(v.atualizar(160));   // dentro da faixa, mas sem margem: continua inválido
+    TEST_ASSERT_FALSE(v.atualizar(300));   // 1ª leitura com margem
+    TEST_ASSERT_FALSE(v.atualizar(300));   // 2ª
+    TEST_ASSERT_TRUE(v.atualizar(300));    // 3ª: recupera
+    TEST_ASSERT_FALSE(v.atualizar(3200));  // curto no 3,3 V
+    TEST_ASSERT_FALSE(v.atualizar(300));
+    TEST_ASSERT_FALSE(v.atualizar(140));   // sequência interrompida zera a contagem
+    TEST_ASSERT_FALSE(v.atualizar(300));
+    TEST_ASSERT_FALSE(v.atualizar(300));
+    TEST_ASSERT_TRUE(v.atualizar(300));
+}
+
+void test_validade_sensor_oscilando_no_limite() {
+    // Fio rompido flutuando em torno de 150 mV: uma falha, e nenhum vai-e-volta depois.
+    ValidadeSensor v;
+    int mudancas = 0;
+    bool ant = v.valida();
+    for (int i = 0; i < 200; ++i) {
+        const bool a = v.atualizar(i % 2 ? 140 : 165);
+        if (a != ant) ++mudancas;
+        ant = a;
+    }
+    TEST_ASSERT_EQUAL_INT(1, mudancas);
+    TEST_ASSERT_FALSE(v.valida());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_conversao_limites);
@@ -341,6 +371,8 @@ int main(int, char**) {
     RUN_TEST(test_conversao_calibracao_invalida);
     RUN_TEST(test_mediana_ignora_picos);
     RUN_TEST(test_debounce_boia);
+    RUN_TEST(test_validade_sensor_histerese);
+    RUN_TEST(test_validade_sensor_oscilando_no_limite);
     RUN_TEST(test_nao_rega_com_umidade_ok);
     RUN_TEST(test_liga_somente_bomba_do_vaso_seco);
     RUN_TEST(test_respeita_tempo_maximo_do_vaso);
