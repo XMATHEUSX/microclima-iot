@@ -70,7 +70,7 @@ Nenhum teste de bancada foi executado ainda. A pasta `evidencias/` tem só os do
 | D7 | Vídeo de reserva da demonstração, gravado durante o T13 | — | S4 |
 | D8 | Atualizar o README ao fim: trocar o status "validação em bancada" pelo resultado, badge de testes com o número final, passo 15 da ordem de implementação revisado | — | S5 |
 | D9 | `handoff.md` ficou no formato original por ser a especificação de entrada. Receber o mesmo padrão visual é opcional | decisão | — |
-| D10 | Tag `v1.0.0` no commit testado e merge de `feature/status-mqtt` em `main` | branch 25 commits à frente | S5 |
+| D10 | Tag `v1.0.0` no commit testado. O merge de `feature/status-mqtt` em `main` foi feito em 29/10; dali em diante `main` recebe os commits da bancada conforme forem validados | tag pendente | S5 |
 
 ## 4. Servidor e firmware (opcionais)
 
