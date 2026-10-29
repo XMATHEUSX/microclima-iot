@@ -21,6 +21,7 @@ Sensores de umidade (4) + boia
 | [`server`](server) | `docker-compose.yml`, Mosquitto, Telegraf, InfluxDB, Grafana (dashboard provisionado), scripts para o servidor pessoal |
 | [`docs`](docs) | Arquitetura, tópicos MQTT, configuração, calibração, offline, testes, instalação da VPS |
 | [`docs/handoff.md`](docs/handoff.md) | Especificação original do projeto (objetivo, escopo, critérios de aceite) |
+| [`docs/cronograma.md`](docs/cronograma.md) | Cronograma semanal até a apresentação final, marcos e riscos |
 | [`docs/apresentacao`](docs/apresentacao) | Slides do pitch |
 | [`hardware`](hardware) | Lista de componentes, ligações e a cabeça modular do vaso |
 | [`firmware/aula05-mqtt-status`](firmware/aula05-mqtt-status) | Sketch da Aula 5: primeiro contato do ESP32 com MQTT, retained e Last Will |
@@ -164,7 +165,7 @@ Primeiro **um único canal funcional**, depois replicar:
 
 1. Firmware mínimo (`pio run -e esp32-1canal`) → 2. ler um sensor → 3. acionar uma bomba por driver → 4. boia e bloqueio → 5. página web → 6. NVS → 7. **quatro vasos** (`esp32-4canais`) → 8. RTC → 9. LittleFS e fila offline → 10. MQTT → 11. VPS → 12. dashboards → 13. consumo e autonomia → 14. teste de queda de internet → 15. documentação de instalação e calibração.
 
-O código dos passos 1–13 já existe; o trabalho agora é validar cada um em bancada, nessa ordem.
+O código dos passos 1–13 já existe; o trabalho agora é validar cada um em bancada, nessa ordem. As datas estão em [docs/cronograma.md](docs/cronograma.md).
 
 ## Fora do MVP
 
