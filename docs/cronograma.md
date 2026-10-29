@@ -8,6 +8,27 @@ Plano semanal de 29/10/2026 até a apresentação final. Semanas de segunda a do
 >
 > Entre a chegada dos componentes e a apresentação há **menos de 4 semanas**, e o teste de 72 h consome uma delas. Por isso relatório e slides são escritos **antes** do hardware chegar e durante o teste de 72 h, não no fim.
 
+```mermaid
+gantt
+    title Microclima IoT · 29/10 a 11/12/2026
+    dateFormat YYYY-MM-DD
+    axisFormat %d/%m
+    todayMarker stroke-width:2px,stroke:#d7263d
+    section Sem hardware
+    S0 pendências, bancada preparada, relatório e slides em rascunho :active, s0, 2026-10-29, 2026-11-10
+    Chegada dos componentes                                          :milestone, m0, 2026-11-10, 0d
+    section Bancada
+    S1 um canal (T3 T4 T5 T6 T9)                                     :s1, 2026-11-11, 2026-11-15
+    S2 quatro canais, calibração, montagem (T1 T2 T11 T12)           :s2, 2026-11-16, 2026-11-22
+    S3 integração e offline (T10 T7 T8)                              :s3, 2026-11-23, 2026-11-29
+    Sistema ligado para 2 dias de histórico                          :crit, h, 2026-11-27, 2026-11-30
+    section Campo
+    S4 teste de 72 h (T13)                                           :crit, s4, 2026-11-30, 2026-12-03
+    Análise e decisão de repetir                                     :s4b, 2026-12-04, 2026-12-06
+    section Entrega
+    S5 relatório final, README, tag v1.0.0, apresentação             :s5, 2026-12-07, 2026-12-11
+```
+
 ## Onde o projeto está (29/10)
 
 | Pronto | Pendente |
@@ -37,7 +58,7 @@ Plano semanal de 29/10/2026 até a apresentação final. Semanas de segunda a do
 Duas semanas em que o único hardware é o ESP32. Objetivo: chegar em 10/11 sem nenhuma tarefa de escrita ou preparação pendente.
 
 Fechar pendências:
-- [ ] Commitar a cabeça modular v2 (`hardware/modelos/` e `cabeca-modular.md`).
+- [x] Commitar a cabeça modular v2 (`hardware/modelos/` e `cabeca-modular.md`). *(29/10)*
 - [ ] Issue #1: gravar o sketch da Aula 5 no ESP32, capturar o MQTTX Web e registrar em `evidencias/`.
 - [ ] Issue #2: cortar a alimentação e capturar a mensagem `offline` do Last Will; registrar e fechar as duas issues.
 
@@ -50,7 +71,8 @@ Preparar a bancada:
 Escrever antes do hardware:
 - [ ] Relatório final, rascunho completo das seções que não dependem de resultado: problema, público, dados coletados, arquitetura, decisão de regar local, camadas de segurança, MQTT/TLS, funcionamento offline, autonomia, VPS. Deixar as seções de resultados com a estrutura das tabelas vazias.
 - [ ] Slides finais, rascunho com a mesma estrutura; espaços marcados para fotos da montagem, dashboard real e tabela do T13.
-- [ ] Revisar `docs/` com o olhar de quem vai ler o relatório: o que estiver só no README e faltar na doc, mover.
+- [x] Revisar `docs/` com o olhar de quem vai ler o relatório: índice em `docs/README.md`, diagramas Mermaid em todos os documentos, esquema de ligações em SVG e renders da cabeça modular. *(29/10)*
+- [ ] Fotos reais para os lugares marcados: montagem na bancada, vasos com as cabeças, dashboard do Grafana com dados reais (S2 e S3).
 
 ### S1 — 11/11 a 15/11: um canal funcional em cinco dias (passos 1–6 e 8)
 

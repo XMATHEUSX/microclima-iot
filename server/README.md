@@ -1,12 +1,13 @@
 # server — serviços do Microclima no servidor pessoal
 
-Mosquitto (MQTT/TLS), Telegraf, InfluxDB 2 e Grafana em Docker Compose, no
-servidor pessoal compartilhado com outros projetos (`/opt/<projeto>`). O
-servidor já tem um **Caddy compartilhado** que faz HTTPS para todos; por isso
-este compose não sobe Caddy nenhum.
+Mosquitto (MQTT/TLS), Telegraf, InfluxDB 2 e Grafana em Docker Compose, no servidor pessoal compartilhado com outros projetos (`/opt/<projeto>`). O servidor já tem um **Caddy compartilhado** que faz HTTPS para todos; por isso este compose não sobe Caddy nenhum.
 
-```text
-ESP32 ──mqtts://mqtt.ficalscan.online:8883──► Mosquitto ──► Telegraf ──► InfluxDB ◄── Grafana ◄── Caddy compartilhado ◄── https://grafana.ficalscan.online
+```mermaid
+flowchart LR
+    E["ESP32"] -- "mqtts://mqtt.ficalscan.online:8883" --> M["Mosquitto"] --> T["Telegraf"] --> I[("InfluxDB")] --> G["Grafana"]
+    C["Caddy compartilhado<br/>https://grafana.ficalscan.online"] --> G
+    C -. certificado .-> M
+    G -- alertas --> N["ntfy"]
 ```
 
 | Arquivo | Função |
@@ -24,6 +25,20 @@ ESP32 ──mqtts://mqtt.ficalscan.online:8883──► Mosquitto ──► Tele
 | `scripts/simular-dispositivo.sh` | publica mensagens no formato do firmware para testar o pipeline sem ESP32 |
 
 Passo a passo completo, incluindo DNS, Caddy, firewall e cron: [docs/instalacao-vps.md](../docs/instalacao-vps.md).
+
+## Fluxo de deploy
+
+```mermaid
+sequenceDiagram
+    participant PC as Seu computador
+    participant S as /opt/microclima
+    participant D as Docker
+    PC->>S: rsync (deploy.sh)
+    PC->>D: docker compose up -d
+    PC->>D: recria telegraf e grafana (releem conf e alertas)
+    PC->>D: SIGHUP no mosquitto (relê acl, passwd, certs)
+    Note over S: .env, passwd e certs nunca saem do servidor
+```
 
 ## Comandos do dia a dia (no servidor, em `/opt/microclima`)
 

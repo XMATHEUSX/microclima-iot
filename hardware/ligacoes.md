@@ -1,6 +1,17 @@
 # Ligações
 
+Esquema elétrico do MVP, mapa de pinos, opções de driver das bombas e o checklist antes de energizar.
+
 > **Nunca ligue uma bomba diretamente em um GPIO.** O GPIO do ESP32 fornece poucos mA a 3,3 V; a bomba precisa de centenas de mA a 5 V e gera picos de tensão ao desligar.
+
+**Nesta página:** [Esquema](#esquema-geral) · [Mapa de pinos](#mapa-de-pinos) · [Alimentação](#alimentação) · [Driver A: ULN2003](#opção-a--placa-uln2003) · [Driver B: MOSFET](#opção-b--mosfet-canal-n-low-side) · [Driver C: relé HW-316A](#opção-c--módulo-relé-de-4-canais-hw-316a-hardware-comprado) · [Sensores](#sensores-capacitivos) · [Boia](#boia-à-prova-de-falha) · [RTC](#rtc-ds3231) · [Checklist](#checklist-antes-de-energizar)
+
+## Esquema geral
+
+<p align="center">
+  <img src="../docs/img/ligacoes-esquema.svg" alt="Esquema de ligações do MVP" width="100%">
+  <br><sub>Gerado por <code>docs/img/gerar/esquema_ligacoes.py</code> a partir dos pinos de <code>include/config.h</code>. Mostra o driver a relé (opção C, o hardware comprado); as opções A e B estão abaixo.</sub>
+</p>
 
 ## Mapa de pinos
 
@@ -24,19 +35,21 @@ Evitados de propósito: 0, 5, 12 e 15 (*strapping*: alteram o boot), 6–11 (fla
 
 ## Alimentação
 
-```text
-Fonte 5 V 3 A ──┬───────────────► +5 V das bombas (via driver)
-                ├── 470–1000 µF ── GND
-                └───────────────► VIN do ESP32   (regulador da placa gera os 3,3 V)
-
-GND da fonte ═══ GND do ESP32 ═══ GND do driver ═══ GND dos sensores/RTC   (terra comum obrigatório)
+```mermaid
+flowchart LR
+    F["Fonte 5 V · 3 A"] --> CAP["470–1000 µF"]
+    F -- "+5 V" --> DRV["driver → bombas<br/>fios grossos, direto da fonte"]
+    F -- "+5 V" --> VIN["VIN do ESP32<br/>regulador da placa gera 3V3"]
+    VIN -- "3V3" --> S["sensores · RTC · SHT31 · BH1750<br/>saída analógica nunca passa de 3,3 V"]
+    F -. "GND comum obrigatório" .- DRV & VIN & S
+    style F fill:#fde8ea,stroke:#d7263d
 ```
 
 - Sensores e RTC alimentados em **3,3 V** (pino 3V3 do ESP32), para que a saída analógica nunca passe de 3,3 V no ADC.
 - Leve o +5 V e o GND das bombas **direto da fonte** ao driver (fios mais grossos), e não pela protoboard através do ESP32. Isso separa a corrente das bombas da alimentação lógica.
 - Se o ESP32 reiniciar quando uma bomba liga (*brownout*), aumente o capacitor, encurte os fios de potência ou use uma fonte separada para as bombas (mantendo o GND comum).
 
-## Opção A — placa ULN2003 (recomendada para o MVP)
+## Opção A — placa ULN2003
 
 ```text
 ESP32 GPIO25 ──► IN1          OUT1 ──► (−) bomba 1 (+) ──┐
@@ -75,8 +88,8 @@ O módulo HW-316A possui 4 relés eletromecânicos de 5 V acionados por optoacop
 ### Esquema de ligação
 
 ```text
-Fonte 5V (+) ─────┬──────────────────► VCC (borne lógico)
-                  ├──────────────────► JD-VCC (alimentação dos relés, jumper mantido)
+3V3 do ESP32 ────────────────────────► VCC (lado lógico; jumper VCC–JD-VCC removido)
+Fonte 5V (+) ─────┬──────────────────► JD-VCC (bobinas dos relés)
                   └──────► COM (1..4)  (contato comum de todos os relés)
 
 ESP32 GPIO25 ────────────────────────► IN1 (bomba vaso 1)
@@ -97,28 +110,44 @@ Relé 4: NO (Normalmente Aberto) ─────► (+) bomba 4 (−) ──┘
 
 ### Atenção: polaridade de acionamento (Active LOW vs Active HIGH)
 
+```mermaid
+flowchart TD
+    A["alimentar só o módulo<br/>5 V em JD-VCC, 3V3 em VCC, GND comum<br/>IN desconectados, bombas fora"] --> B{"LEDs dos canais<br/>apagados?"}
+    B -- não --> X["módulo com defeito ou<br/>jumper/alimentação errados"]
+    B -- sim --> C["ligar IN1 ao GND<br/>por jumper ou 1 kΩ"]
+    C --> D{"LED acende e<br/>relé estala?"}
+    D -- sim --> E["<b>ativo em nível BAIXO</b><br/>config.h: BOMBA_ATIVA_EM_ALTO = false"]
+    D -- não --> F["ligar IN1 ao 3V3"] --> G{"aciona agora?"}
+    G -- sim --> H["<b>ativo em nível ALTO</b><br/>config.h fica como está (true)"]
+    G -- não --> X
+    E --> I["confirmar com multímetro:<br/>COM–NO aberto em repouso, ~0 Ω acionado"]
+    H --> I
+    style E fill:#fff4e5
+    style H fill:#e9f7ef
+```
+
 O firmware atualmente está configurado para nível alto:
 ```cpp
 // include/config.h
 constexpr bool BOMBA_ATIVA_EM_ALTO = true;
 ```
 
-**Problema:** a maioria esmagadora dos módulos relé comerciais de 4 canais (incluindo o HW-316A) utiliza lógica **ativa em nível baixo (Active LOW)**. Nesses módulos, o LED do optoacoplador é ligado entre o VCC (+5 V) e o pino de entrada IN: quando o GPIO vai para nível lógico BAIXO (GND / 0 V), a corrente flui pelo LED interno, o optoacoplador conduz e a bobina do relé é energizada. Quando o GPIO está em nível ALTO (3,3 V), a diferença de tensão é insuficiente ou nula, e o relé fica desligado.
+**Problema:** a maioria esmagadora dos módulos relé comerciais de 4 canais (incluindo o HW-316A) utiliza lógica **ativa em nível baixo (Active LOW)**. Nesses módulos, o LED do optoacoplador é ligado entre o VCC e o pino de entrada IN: quando o GPIO vai para nível lógico BAIXO (GND / 0 V), a corrente flui pelo LED interno, o optoacoplador conduz e a bobina do relé é energizada. Quando o GPIO está em nível ALTO, a diferença de tensão é insuficiente ou nula, e o relé fica desligado.
 
 Se o módulo for Active LOW e o firmware estiver com `BOMBA_ATIVA_EM_ALTO = true`, as bombas funcionarão de forma invertida: permanecerão ligadas o tempo todo e só desligarão durante o pulso de rega!
 
-#### Como conferir com multímetro (antes de conectar as bombas):
+#### Como conferir com multímetro (antes de conectar as bombas)
 
-1. **Alimente apenas o módulo relé** conectando 5 V em VCC/JD-VCC e GND ao terra da fonte. Mantenha os pinos IN desconectados e as bombas desligadas.
+1. **Alimente apenas o módulo relé** conectando 5 V em JD-VCC, 3V3 em VCC e GND ao terra da fonte. Mantenha os pinos IN desconectados e as bombas desligadas.
 2. Observe os LEDs indicadores de cada canal: eles devem estar **apagados**.
 3. Com um cabo jumper (ou resistor de 1 kΩ), conecte temporariamente o pino **IN1 ao GND**:
    - Se o LED do canal 1 acender e o relé fizer o clique mecânico ("estalo"), o módulo é **ativo em nível baixo (Active LOW)**.
-   - Se nada acontecer ao aterrar, conecte o pino IN1 ao +5 V: se acionar agora, é ativo em nível alto (Active HIGH).
+   - Se nada acontecer ao aterrar, conecte o pino IN1 ao 3V3: se acionar agora, é ativo em nível alto (Active HIGH).
 4. Confirme com o multímetro na escala de **continuidade / resistência (bip)** entre os bornes **COM** e **NO** do canal 1:
    - Sem acionamento: circuito aberto (sem bip, OL).
    - Com acionamento: curto-circuito (bip sonoro, ~0 Ω).
 
-#### O que mudar no firmware:
+#### O que mudar no firmware
 
 Se o teste com multímetro confirmar que o módulo é ativo em nível baixo, altere em `firmware/esp32-irrigacao/include/config.h`:
 ```cpp
@@ -133,7 +162,7 @@ Durante a reinicialização e nos primeiros milissegundos de boot do ESP32 (ante
 
 - Se o módulo for ativo em nível baixo, pinos que flutuam ou puxam para baixo durante o reset podem disparar os relés por uma fração de segundo, ligando as bombas no momento em que a fonte é plugada.
 - No firmware, a primeira linha executada no `setup()` é `bombas::iniciar()`, que configura imediatamente os pinos como saída e escreve o estado de repouso (`desligar_todas()`). Porém, o tempo anterior a essa linha depende do hardware.
-- **Regra obrigatória:** O primeiro teste com o ESP32 deve ser realizado **com as bombas desconectadas dos relés**, observando apenas os cliques e os LEDs indicadores da placa de relé durante o boot e reboot (botão EN/Reset).
+- **Regra obrigatória:** o primeiro teste com o ESP32 deve ser realizado **com as bombas desconectadas dos relés**, observando apenas os cliques e os LEDs indicadores da placa de relé durante o boot e reboot (botão EN/Reset).
 - Caso note estalos nos relés durante o boot da placa, adicione resistores de pull-up externos de 4,7 kΩ a 10 kΩ entre cada GPIO (IN1..IN4) e o pino 3V3 do ESP32.
 
 ## Sensores capacitivos
@@ -144,7 +173,7 @@ Sensor  VCC ──► 3V3
         AOUT ─► GPIO 32 / 33 / 34 / 35
 ```
 
-Cabos curtos (≤ 1 m) e longe dos fios das bombas reduzem ruído. O firmware usa a mediana de 15 leituras.
+Cabos curtos (≤ 1 m) e longe dos fios das bombas reduzem ruído. O firmware usa a mediana de 15 leituras e trata como falha qualquer leitura fora de 150–3150 mV.
 
 ## Boia (à prova de falha)
 
@@ -152,7 +181,13 @@ Cabos curtos (≤ 1 m) e longe dos fios das bombas reduzem ruído. O firmware us
 GPIO4 ──── contato da boia ──── GND        (pull-up interno ativado)
 ```
 
-Monte a boia para que o contato fique **fechado com água em nível normal**. Assim, nível baixo **e** fio rompido/desconectado produzem a mesma leitura (HIGH = baixo) e as bombas ficam bloqueadas. Se a sua boia funcionar ao contrário, vire-a no eixo (a maioria das boias verticais é invertível) — não mude o firmware.
+| Situação | Contato | GPIO4 lê | Firmware entende | Bombas |
+|---|---|---|---|---|
+| Água em nível normal | fechado | LOW | normal | liberadas |
+| Nível baixo | aberto | HIGH | baixo | bloqueadas |
+| Fio rompido ou desconectado | aberto | HIGH | baixo | bloqueadas |
+
+Monte a boia para que o contato fique **fechado com água em nível normal**. Assim, nível baixo **e** fio rompido produzem a mesma leitura e as bombas ficam bloqueadas. Se a sua boia funcionar ao contrário, vire-a no eixo (a maioria das boias verticais é invertível) — não mude o firmware.
 
 Posicione a boia de modo que, quando ela indicar "baixo", as bombas ainda estejam **cobertas de água**.
 
@@ -162,6 +197,8 @@ Posicione a boia de modo que, quando ela indicar "baixo", as bombas ainda esteja
 DS3231 VCC ──► 3V3     GND ──► GND     SDA ──► GPIO21     SCL ──► GPIO22
 ```
 
+O SHT31 (0x44) e o BH1750 (0x23) entram no mesmo barramento, também em 3V3.
+
 ## Checklist antes de energizar
 
 - [ ] Multímetro: nenhum curto entre +5 V e GND
@@ -169,4 +206,7 @@ DS3231 VCC ──► 3V3     GND ──► GND     SDA ──► GPIO21     SCL 
 - [ ] Sensores em 3,3 V (não em 5 V)
 - [ ] Bombas ligadas ao driver, não ao ESP32
 - [ ] Diodos (opção B) com o catodo (faixa) no +5 V
+- [ ] Relé (opção C): polaridade conferida com multímetro e `BOMBA_ATIVA_EM_ALTO` ajustado
 - [ ] Primeira energização **com as bombas desconectadas**, conferindo no monitor serial que nenhuma saída liga no boot
+
+**Veja também:** [lista-componentes.md](lista-componentes.md) · [cabeca-modular.md](cabeca-modular.md) · [../docs/calibracao.md](../docs/calibracao.md)

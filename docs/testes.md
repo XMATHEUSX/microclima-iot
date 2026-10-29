@@ -2,6 +2,26 @@
 
 Três níveis: **unitários** (lógica pura no PC), **integração da nuvem** (sem hardware) e **bancada/campo** (com hardware). Cada teste de bancada tem critério de aprovação objetivo e está ligado a um critério de aceite do MVP.
 
+```mermaid
+flowchart TB
+    subgraph n3["3. Bancada e campo · com hardware"]
+        T13["T13 · 72 horas<br/>sem rega manual, queda de internet, estimado × medido"]
+        T1T12["T1–T12 · bancada<br/>um canal, quatro canais, offline, horário"]
+    end
+    subgraph n2["2. Integração da nuvem · VPS, sem ESP32"]
+        SIM["simular-dispositivo.sh<br/>48 pontos, deduplicação, painéis, ACL"]
+    end
+    subgraph n1["1. Unitários · só o PC"]
+        UT["pio test -e native<br/>24 casos de lógica pura"]
+    end
+    UT --> SIM --> T1T12 --> T13
+    style UT fill:#e9f7ef
+    style SIM fill:#e8f0fe
+    style T13 fill:#fff4e5
+```
+
+**Nesta página:** [Unitários](#1-testes-unitários) · [Integração da nuvem](#2-integração-da-nuvem-sem-esp32) · [Bancada e campo](#3-bancada-e-campo) · [T13 · 72 horas](#t13--teste-de-72-horas) · [Tabela de calibração](#tabela-de-calibração-anexar-ao-relatório)
+
 ## 1. Testes unitários
 
 ```bash
@@ -9,7 +29,15 @@ cd firmware/esp32-irrigacao
 pio test -e native
 ```
 
-24 casos em `test/test_logica/test_main.cpp`, cobrindo: conversão mV → %, detecção de sensor desconectado, mediana, debounce da boia, acionamento somente do vaso seco, teto de tempo por vaso, uma bomba por vez, bloqueio e interrupção pela boia, histerese, falha após N pulsos, sensor inválido, vaso desabilitado, estouro do `millis()`, autonomia (sem volume, histórico curto, estimativa, vazão não calibrada, boia baixa, reposição, lacuna de dias) e validação de parâmetros.
+24 casos em `test/test_logica/test_main.cpp`:
+
+| Área | Casos |
+|---|---|
+| Sensor | conversão mV → %, detecção de sensor desconectado, mediana |
+| Boia | debounce |
+| Rega | acionamento somente do vaso seco, teto de tempo por vaso, uma bomba por vez, bloqueio e interrupção pela boia, histerese, falha após N pulsos, sensor inválido, vaso desabilitado, estouro do `millis()` |
+| Autonomia | sem volume, histórico curto, estimativa, vazão não calibrada, boia baixa, reposição, lacuna de dias |
+| Configuração | validação de parâmetros |
 
 ## 2. Integração da nuvem (sem ESP32)
 
@@ -24,11 +52,27 @@ Verificar no Grafana (ou via `influx query`):
 - [ ] 48 pontos de `umidade` (12 instantes × 4 vasos), com `vaso_id` 1–4
 - [ ] evento `bomba_acionada` enviado 2× aparece **1×** (deduplicação)
 - [ ] todos os painéis do dashboard retornam dados
-- [ ] publicação com usuário `telegraf` é descartada pela ACL; conexão anônima é recusada
+- [ ] publicação com usuário `telegraf` é descartada pela ACL; conexão anônima é recusada — **feito**: [evidência de 22/10](../evidencias/2026-10-22-validacao-acl-mosquitto.md)
 
 ## 3. Bancada e campo
 
-Registre data, versão do firmware (`/api/status`) e resultado de cada teste.
+Registre data, versão do firmware (`/api/status`) e resultado de cada teste em [`../evidencias/`](../evidencias) pelo [modelo](../evidencias/modelo-teste.md).
+
+```mermaid
+flowchart LR
+    subgraph c1["um canal · esp32-1canal"]
+        T3["T3 bomba correta"] --> T4["T4 tempo máximo"] --> T5["T5 boia"] --> T6["T6 NVS"] --> T9["T9 RTC"]
+    end
+    subgraph c4["quatro canais · esp32-4canais"]
+        T1["T1 leitura independente"] --> T2["T2 limites próprios"] --> T11["T11 sem resposta"] --> T12["T12 dados insuficientes"]
+    end
+    subgraph nuvem["integração"]
+        T10["T10 caminho completo"] --> T7["T7 offline 2 h"] --> T8["T8 reenvio sem duplicação"]
+    end
+    T9 --> T1
+    T12 --> T10
+    T8 --> T13["T13 · 72 h"]
+```
 
 | # | Teste | Procedimento | Aprovado se | Critério de aceite |
 |---|---|---|---|---|
@@ -49,6 +93,7 @@ Registre data, versão do firmware (`/api/status`) e resultado de cada teste.
 Consulta para T8 (no Data Explorer do InfluxDB ou `influx query`):
 
 ```flux
+import "array"
 dados = from(bucket: "microclima")
   |> range(start: -1d)
   |> filter(fn: (r) => r._field == "msg_id")
@@ -58,9 +103,26 @@ distintos = dados |> distinct() |> count() |> findRecord(fn: (key) => true, idx:
 array.from(rows: [{total: total._value, distintos: distintos._value}])
 ```
 
-(adicione `import "array"` no início.) Aprovado se `total == distintos`.
+Aprovado se `total == distintos`.
 
 ## T13 — teste de 72 horas
+
+```mermaid
+gantt
+    title T13 · linha do tempo (datas do cronograma: início segunda 30/11)
+    dateFormat YYYY-MM-DD HH:mm
+    axisFormat %d/%m %Hh
+    section Preparação
+    2 dias de histórico para a autonomia      :done, prep, 2026-11-27 09:00, 2026-11-30 09:00
+    section 72 h
+    Dia 0 · medir e anotar volume inicial     :milestone, d0, 2026-11-30 09:00, 0h
+    Dia 1 · medição diária                    :milestone, d1, 2026-12-01 09:00, 0h
+    Queda de internet ≥ 1 h (T7/T8 dentro)    :crit, q, 2026-12-01 14:00, 2h
+    Dia 2 · medição diária                    :milestone, d2, 2026-12-02 09:00, 0h
+    Dia 3 · fim e medição final               :milestone, d3, 2026-12-03 09:00, 0h
+    section Análise
+    Erro estimado × medido, relatório         :an, 2026-12-03 09:00, 2026-12-04 18:00
+```
 
 Preparação:
 
@@ -98,3 +160,5 @@ Aprovado se:
 | 2 | | | | | |
 | 3 | | | | | |
 | 4 | | | | | |
+
+**Veja também:** [cronograma.md](cronograma.md) · [../evidencias/README.md](../evidencias/README.md) · [handoff.md](handoff.md#critérios-de-sucesso)

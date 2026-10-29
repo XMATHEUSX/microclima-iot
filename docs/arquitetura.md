@@ -1,21 +1,55 @@
 # Arquitetura
 
+Como o sistema se divide entre a casa e a nuvem, como o firmware se organiza em duas tarefas e por que cada decisão foi tomada.
+
+**Nesta página:** [Visão geral](#visão-geral) · [Firmware: duas tarefas](#firmware-duas-tarefas) · [Módulos](#módulos) · [Estados de cada vaso](#estados-de-cada-vaso) · [Dados na nuvem](#dados-na-nuvem) · [Decisões](#decisões-e-alternativas-descartadas)
+
 ## Visão geral
 
-```text
-┌───────────────────────── Casa ──────────────────────────┐        ┌──────────── VPS Hetzner (Docker) ────────────┐
-│                                                         │        │                                               │
-│  Sensor 1..4 ─┐                                         │        │  :8883 TLS                                    │
-│  Boia ────────┼─► ESP32 ──► driver ──► Bomba 1..4       │ MQTT   │  Mosquitto ──► Telegraf ──► InfluxDB          │
-│  RTC DS3231 ──┘    │  ▲                                 │ ─────► │   (ACL)        (json_v2)     (bucket)         │
-│                    │  └── página web local (:80)        │  QoS 1 │                                  │            │
-│              NVS + LittleFS                             │        │  :443 Caddy (HTTPS) ──► Grafana ◄┘            │
-└─────────────────────────────────────────────────────────┘        └───────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    subgraph casa["🏠 Casa"]
+        direction TB
+        S1["Sensor 1..4<br/>ADC1, mediana de 15"] --> E
+        BO["Boia<br/>GPIO4, filtro 2 s"] --> E
+        RTC["RTC DS3231<br/>I²C"] --- E
+        AMB["SHT31 · BH1750<br/>I²C"] --- E
+        E["<b>ESP32</b><br/>tarefa de controle (200 ms)<br/>tarefa de rede"]
+        E --> DRV["Driver"] --> B["Bomba 1..4<br/>uma por vez"]
+        E --- WEB["Página web local :80<br/>configuração e estado"]
+        E --- FS["NVS: configuração<br/>LittleFS: fila offline"]
+    end
+    subgraph vps["☁️ VPS Hetzner (Docker)"]
+        direction LR
+        MQ["Mosquitto<br/>:8883 TLS · ACL"] --> TG["Telegraf<br/>json_v2"] --> IN["InfluxDB<br/>bucket microclima"] --> GF["Grafana<br/>dashboard + 4 alertas"]
+        CA["Caddy compartilhado<br/>:443 HTTPS · certificados"] --> GF
+        CA -. certificado .-> MQ
+        GF --> NT["ntfy<br/>notificação no celular"]
+    end
+    E -- "MQTT QoS 1 · TLS<br/>publica, nunca assina" --> MQ
+    style E fill:#e8f0fe,stroke:#1f6feb,stroke-width:2px
 ```
 
 Princípio central: **a decisão de regar é do ESP32.** A nuvem só observa. Isso mantém a irrigação funcionando sem internet e elimina o risco de um comando remoto indevido ligar uma bomba.
 
 ## Firmware: duas tarefas
+
+```mermaid
+flowchart LR
+    subgraph n1["Núcleo 1 · prioridade 5 · a cada 200 ms"]
+        CT["<b>Tarefa de controle</b><br/>boia · sensores · máquina de estados<br/>bombas · consumo · virada de dia"]
+    end
+    subgraph n0["Núcleo 1 · prioridade 1 · loop() do Arduino"]
+        RD["<b>Tarefa de rede</b><br/>Wi-Fi · NTP→RTC · MQTT · fila offline<br/>página web · NVS · SHT31/BH1750"]
+    end
+    CT -- "fila de eventos" --> RD
+    RD -- "fila de comandos<br/>(teste de bomba)" --> CT
+    CT <-. "g_estado<br/>protegido por mutex" .-> RD
+    WD["Task watchdog<br/>reinicia se o controle travar"] -.-> CT
+    TM["esp_timer por pulso<br/>desliga o GPIO por hardware"] -.-> CT
+    style CT fill:#e9f7ef,stroke:#2a9d8f,stroke-width:2px
+    style RD fill:#e8f0fe,stroke:#1f6feb
+```
 
 | Tarefa | Prioridade / núcleo | Responsabilidades | Depende de rede? |
 |---|---|---|---|
@@ -52,24 +86,33 @@ Assim, uma conexão TLS lenta ou um DNS travado na tarefa de rede nunca atrasa o
 | `net/` | `wifi_mgr.cpp` | estação + ponto de acesso de contingência, mDNS |
 | `web/` | `portal.cpp` + `data/index.html` | API REST e página de configuração |
 
-Os arquivos marcados como **lógica pura** não usam Arduino e são testados no PC (`pio test -e native`).
+Os arquivos marcados como **lógica pura** não usam Arduino e são testados no PC (`pio test -e native`). É essa separação que permite 24 testes unitários sem hardware.
 
 ## Estados de cada vaso
 
-```text
-            umidade < limite_seco
-  OCIOSO ─────────────────────────► PENDENTE ──(vez da bomba)──► REGANDO
-    ▲  ▲                               ▲                            │ fim do pulso
-    │  │ umidade ≥ limite_retorno      │ ainda seco e               ▼
-    │  └───────────────────────────── ESTABILIZANDO ◄───────────────┘
-    │                                  │ pulsos ≥ max_pulsos_ciclo
-    │         pausa_falha_ms           ▼
-    └──────────────────────────────── FALHA
-
-  Boia baixa: bomba cortada, PENDENTE/ESTABILIZANDO voltam a OCIOSO.
-  Sensor inválido: nunca inicia rega; rega em andamento é interrompida.
-  Vaso desabilitado: DESABILITADO (sai quando reabilitado).
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> OCIOSO
+    OCIOSO --> PENDENTE: umidade abaixo de limite_seco
+    PENDENTE --> REGANDO: vez da bomba (rodízio, uma por vez)
+    REGANDO --> ESTABILIZANDO: fim do pulso<br/>min(pulso_ms, tempo_maximo_bomba_ms)
+    ESTABILIZANDO --> OCIOSO: umidade ≥ limite_retorno<br/>evento ciclo_concluido
+    ESTABILIZANDO --> PENDENTE: ainda seco e pulsos abaixo de max_pulsos_ciclo
+    ESTABILIZANDO --> FALHA: pulsos ≥ max_pulsos_ciclo<br/>evento falha_sem_resposta
+    FALHA --> OCIOSO: fim de pausa_falha_ms<br/>evento falha_liberada
+    OCIOSO --> DESABILITADO: habilitado = false
+    DESABILITADO --> OCIOSO: habilitado = true
 ```
+
+Regras transversais, válidas em qualquer estado:
+
+| Condição | Efeito |
+|---|---|
+| Boia baixa | bomba cortada na hora (`bomba_interrompida`); PENDENTE e ESTABILIZANDO voltam a OCIOSO |
+| Sensor inválido (fora de 150–3150 mV) | nunca inicia rega; rega em andamento é interrompida; `sensor_falha` |
+| Outra bomba ligada | o vaso espera em PENDENTE; rodízio garante que todos sejam atendidos |
+| Vaso desabilitado | DESABILITADO; sai quando reabilitado |
 
 ## Dados na nuvem
 
@@ -84,6 +127,14 @@ Os arquivos marcados como **lógica pura** não usam Arduino e são testados no 
 
 \* quando o evento se refere a um vaso.
 
+```mermaid
+flowchart LR
+    E["ESP32<br/>JSON com ts_ms"] -- "microclima/irrigacao/#" --> M["Mosquitto"]
+    M -- "5 consumidores MQTT" --> T["Telegraf<br/>json_v2: ts_ms vira o timestamp"]
+    T --> I[("InfluxDB<br/>medições umidade, reservatorio,<br/>autonomia, ambiente, eventos, estado")]
+    I --> G["Grafana<br/>15 painéis · 4 alertas"]
+```
+
 ## Decisões e alternativas descartadas
 
 | Decisão | Motivo | Alternativa descartada |
@@ -95,3 +146,6 @@ Os arquivos marcados como **lógica pura** não usam Arduino e são testados no 
 | Uma bomba por vez | fonte menor, queda de tensão previsível, validação simples | bombas simultâneas |
 | Caddy emitindo o certificado do Mosquitto | renovação automática, sem certbot separado | certbot standalone (conflita com a porta 80) |
 | `WebServer` síncrono do core | sem dependência externa instável | ESPAsyncWebServer (vários forks) |
+| Sensores ambientais na tarefa de rede | o I²C é compartilhado com o RTC; uma falha no barramento não pode atrasar o desligamento de uma bomba | ler tudo na tarefa de controle |
+
+**Veja também:** [topicos-mqtt.md](topicos-mqtt.md) · [funcionamento-offline.md](funcionamento-offline.md) · [../hardware/ligacoes.md](../hardware/ligacoes.md)

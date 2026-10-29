@@ -1,6 +1,30 @@
 # Tópicos MQTT
 
+Contrato de dados entre o ESP32 e a nuvem: tópicos, QoS, retenção, formato JSON de cada mensagem e o catálogo de eventos.
+
+**Nesta página:** [Tópicos](#tópicos) · [Campos comuns](#campos-comuns) · [umidade](#vasonumidade) · [reservatorio](#reservatorionivel) · [autonomia](#autonomia) · [ambiente](#ambiente) · [eventos](#eventos) · [estado](#estado-retido) · [config](#config-retido) · [Observar ao vivo](#como-observar-ao-vivo)
+
+## Tópicos
+
 Prefixo: `microclima/irrigacao`. O ESP32 **só publica** (usuário com permissão `write` na ACL). Nenhum tópico de comando é assinado.
+
+```mermaid
+flowchart LR
+    P["microclima/irrigacao/"] --> V1["vaso/1/umidade"]
+    P --> V2["vaso/2/umidade"]
+    P --> V3["vaso/3/umidade"]
+    P --> V4["vaso/4/umidade"]
+    P --> R["reservatorio/nivel"]
+    P --> A["autonomia"]
+    P --> AM["ambiente"]
+    P --> EV["eventos"]
+    P --> ES["estado 📌 retido · LWT"]
+    P --> CF["config 📌 retido"]
+    V1 & V2 & V3 & V4 & R & A & AM & EV --> F["passam pela fila offline<br/>→ InfluxDB"]
+    ES & CF --> D["publicação direta<br/>estado → InfluxDB · config só consulta"]
+    style F fill:#e9f7ef
+    style D fill:#e8f0fe
+```
 
 | Tópico | QoS | Retido | Via fila offline | Quando |
 |---|---|---|---|---|
@@ -12,7 +36,9 @@ Prefixo: `microclima/irrigacao`. O ESP32 **só publica** (usuário com permissã
 | `estado` | 1 | **sim** | não | a cada `intervalo_telemetria_s` com MQTT conectado; LWT na queda |
 | `config` | 1 | **sim** | não | na conexão e a cada alteração |
 
-## Campos comuns (tópicos que passam pela fila)
+## Campos comuns
+
+Presentes em todos os tópicos que passam pela fila:
 
 | Campo | Tipo | Descrição |
 |---|---|---|
@@ -42,7 +68,7 @@ Prefixo: `microclima/irrigacao`. O ESP32 **só publica** (usuário com permissã
 }
 ```
 
-`umidade` é omitido quando `sensor_ok` é `false`. `estado`: `ocioso`, `pendente`, `regando`, `estabilizando`, `falha`, `desabilitado`.
+`umidade` é omitido quando `sensor_ok` é `false`. `estado`: `ocioso`, `pendente`, `regando`, `estabilizando`, `falha`, `desabilitado` (ver [arquitetura.md](arquitetura.md#estados-de-cada-vaso)).
 
 ## `reservatorio/nivel`
 
@@ -66,7 +92,11 @@ Prefixo: `microclima/irrigacao`. O ESP32 **só publica** (usuário com permissã
 }
 ```
 
-Sem dados suficientes: `"disponivel": false`, sem `dias_restantes`, e `motivo` começa com `"dados insuficientes: ..."` (vazão não calibrada, volume não informado, histórico curto ou nenhum consumo no período). Com a boia baixa: `disponivel: true`, `dias_restantes: 0`, `motivo: "reservatorio em nivel baixo"`.
+| Situação | `disponivel` | `dias_restantes` | `motivo` |
+|---|---|---|---|
+| Estimativa válida | `true` | número | `"estimativa"` |
+| Vazão não calibrada, volume não informado, histórico curto ou nenhum consumo | `false` | ausente | `"dados insuficientes: ..."` |
+| Boia baixa | `true` | `0` | `"reservatorio em nivel baixo"` |
 
 ## `ambiente`
 
@@ -132,7 +162,21 @@ Se o SHT31 estiver ausente ou falhar (sem ACK ou CRC errado), `temperatura` e `u
 }
 ```
 
-*Last Will* (publicada pelo broker quando a conexão cai sem aviso): `{"device_id":"esp32-irrigacao-01","online":false}`.
+*Last Will* (publicada pelo broker quando a conexão cai sem aviso): `{"device_id":"esp32-irrigacao-01","online":false}`. Por ser retida, um assinante novo sabe na hora se o dispositivo está online; o alerta "Dispositivo offline" do Grafana usa esse campo.
+
+```mermaid
+sequenceDiagram
+    participant E as ESP32
+    participant B as Broker
+    participant G as Grafana
+    E->>B: CONNECT com Last Will (estado: online=false, retido)
+    E->>B: PUBLISH estado online=true (retido)
+    B-->>G: online
+    Note over E,B: cabo de energia puxado: sem DISCONNECT
+    B->>B: keep alive expira
+    B-->>G: publica o Last Will: online=false
+    G->>G: alerta "Dispositivo offline" após 15 min sem reportar
+```
 
 ## `config` (retido)
 
@@ -145,3 +189,5 @@ Espelho da configuração atual (sem senhas), para consulta com `mosquitto_sub`.
 docker compose exec mosquitto mosquitto_sub -h localhost -p 1883 \
   -u telegraf -P '<TELEGRAF_MQTT_SENHA>' -t 'microclima/irrigacao/#' -v
 ```
+
+**Veja também:** [arquitetura.md](arquitetura.md#dados-na-nuvem) · [funcionamento-offline.md](funcionamento-offline.md) · [../server/telegraf/telegraf.conf](../server/telegraf/telegraf.conf)

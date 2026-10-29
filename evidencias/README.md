@@ -1,21 +1,35 @@
 # Evidências
 
-Registro dos testes, limitações, erros e soluções do projeto.
-Cada teste recebe um arquivo próprio, ligado à Issue que o justificou.
+Registro dos testes, limitações, erros e soluções do projeto. Cada teste recebe um arquivo próprio, ligado à Issue ou ao teste de [docs/testes.md](../docs/testes.md) que o justificou.
 
 ## Como registrar um teste
 
-1. Copie `modelo-teste.md` para `AAAA-MM-DD-nome-curto.md`.
+```mermaid
+flowchart LR
+    A["copiar modelo-teste.md<br/>para AAAA-MM-DD-nome-curto.md"] --> B["preencher objetivo, montagem,<br/>passos, resultado esperado"] --> C["executar e colar<br/>o resultado obtido"] --> D["capturas em capturas/<br/>com o mesmo prefixo de data"] --> E["citar commit testado<br/>e Issue/teste"] --> F["commit no mesmo dia"]
+```
+
+1. Copie [`modelo-teste.md`](modelo-teste.md) para `AAAA-MM-DD-nome-curto.md`.
 2. Preencha objetivo, montagem, passos, resultado esperado e resultado obtido.
 3. Guarde capturas em `capturas/` com o mesmo prefixo de data.
-4. Cite o commit testado e a Issue.
+4. Cite o commit testado e a Issue ou o número do teste (T1–T13).
 
-Nunca inclua senhas, tokens, SSID privado ou dados pessoais em capturas.
-Recorte o Monitor Serial antes de salvar a imagem, se necessário.
+Nunca inclua senhas, tokens, SSID privado ou dados pessoais em capturas. Recorte o Monitor Serial antes de salvar a imagem, se necessário.
 
-## Testes previstos na Semana 6
+## Registros
 
-| Teste | Issue | Situação |
-|---|---|---|
-| Publicação de estado MQTT da Aula 5 no broker EMQX | #1 | pendente |
-| Last Will após desligamento abrupto do ESP32 | #2 | pendente |
+| Data | Teste | Resultado | Arquivo |
+|---|---|---|---|
+| 2026-10-22 | ACL do Mosquitto: usuário `telegraf` somente leitura, `esp32-irrigacao-01` publica | aprovado | [2026-10-22-validacao-acl-mosquitto.md](2026-10-22-validacao-acl-mosquitto.md) |
+| 2026-10-22 | Primeira conexão do ESP32 real com a VPS: Wi-Fi, TLS, autenticação, Telegraf, fila offline entre boots, alerta de offline | aprovado | [2026-10-22-esp32-real-vps-mqtt-tls.md](2026-10-22-esp32-real-vps-mqtt-tls.md) |
+
+## Pendentes
+
+| Teste | Origem | Precisa de | Previsto |
+|---|---|---|---|
+| Publicação de estado MQTT da Aula 5 no broker EMQX | Issue [#1](https://github.com/XMATHEUSX/microclima-iot/issues/1) | só o ESP32 | S0 do [cronograma](../docs/cronograma.md) |
+| Last Will após desligamento abrupto do ESP32 | Issue [#2](https://github.com/XMATHEUSX/microclima-iot/issues/2) | só o ESP32 | S0 |
+| T3, T4, T5, T6, T9 (um canal) | [testes.md](../docs/testes.md) | sensor, bomba, boia, RTC | S1 |
+| T1, T2, T11, T12 (quatro canais) | testes.md | 4 sensores, 4 bombas | S2 |
+| T7, T8, T10 (integração e offline) | testes.md | montagem completa | S3 |
+| T13 (72 horas) | testes.md | vasos instalados e calibrados | S4 |

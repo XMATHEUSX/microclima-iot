@@ -1,6 +1,21 @@
 # Configuração
 
+Como colocar o ESP32 na rede, o que cada parâmetro faz, como a validação funciona e como usar a API por scripts.
+
+**Nesta página:** [Primeiro acesso](#primeiro-acesso) · [Parâmetros por vaso](#parâmetros-por-vaso) · [Parâmetros gerais](#parâmetros-gerais) · [Validação](#validação) · [Reservatório e autonomia](#reservatório-e-autonomia) · [API](#api-para-scripts) · [Onde fica gravado](#onde-cada-coisa-fica-gravada)
+
 ## Primeiro acesso
+
+```mermaid
+flowchart TD
+    A["gravar firmware + página<br/>pio run -t uploadfs / -t upload"] --> B{"secrets.ini<br/>preenchido?"}
+    B -- sim --> C["ESP32 entra no seu Wi-Fi<br/>http://microclima.local"]
+    B -- não --> D["ESP32 abre a rede<br/>microclima-XXXX"] --> E["conectar e abrir<br/>http://192.168.4.1"]
+    C --> F["Rede e MQTT:<br/>senha do MQTT e nova senha da página"]
+    E --> F2["Rede e MQTT:<br/>Wi-Fi, broker, usuário/senha MQTT,<br/>nova senha da página"] --> G["salvar reinicia o ESP32"] --> C
+    F --> H["Vasos: limites, calibração, vazão<br/>Reservatório: informar volume"]
+    C -. "Wi-Fi fora por 3 min" .-> D
+```
 
 1. Grave firmware e página (ver [firmware/esp32-irrigacao/README.md](../firmware/esp32-irrigacao/README.md)).
 2. Sem Wi-Fi configurado, o ESP32 abre a rede **`microclima-XXXX`** (senha definida em `MC_AP_SENHA` no `platformio.ini`, padrão `microclima123`).
@@ -11,6 +26,17 @@
 Se o Wi-Fi ficar mais de 3 minutos fora, o ponto de acesso reabre automaticamente (a irrigação segue normal) para permitir corrigir a senha.
 
 > A página usa HTTP com autenticação Basic dentro da rede local. Não exponha a porta 80 do ESP32 para a internet.
+
+### Seções da página
+
+| Seção | O que mostra e permite |
+|---|---|
+| Reservatório e autonomia | boia, água útil, dias restantes ou o motivo de "dados insuficientes"; informar volume e registrar reposição |
+| Ambiente | temperatura, umidade do ar e luminosidade (quando os sensores I²C existem) |
+| Vasos | umidade e estado de cada vaso; habilitar, limites, tempo máximo, calibração do sensor, teste de bomba e vazão |
+| Parâmetros gerais | pulso, estabilização, pulsos por ciclo, pausa após falha, intervalos de telemetria, reserva da boia |
+| Rede e MQTT | Wi-Fi, broker, porta, TLS, usuário, `device_id` |
+| Senha da página | troca da senha do usuário `admin` |
 
 ## Parâmetros por vaso
 
@@ -25,6 +51,24 @@ Se o Wi-Fi ficar mais de 3 minutos fora, o ponto de acesso reabre automaticament
 | `cal_molhado_mv` | 1100 | ≤ `cal_seco_mv` − 200 | leitura no ponto molhado |
 
 Os valores padrão são pontos de partida. A escala de umidade só tem significado **depois da calibração** ([calibracao.md](calibracao.md)), e os limites ideais dependem da planta e do substrato — ajuste observando o gráfico no Grafana por alguns dias.
+
+```mermaid
+---
+config:
+  xyChart:
+    width: 700
+    height: 260
+---
+xychart-beta
+    title "Histerese: um ciclo de rega com limite_seco 35 e limite_retorno 55"
+    x-axis "tempo (min)" [0, 5, 10, 15, 20, 25, 30, 35, 40]
+    y-axis "umidade (%)" 20 --> 70
+    line "umidade" [40, 37, 34, 44, 50, 57, 56, 55, 54]
+    line "limite_seco" [35, 35, 35, 35, 35, 35, 35, 35, 35]
+    line "limite_retorno" [55, 55, 55, 55, 55, 55, 55, 55, 55]
+```
+
+A umidade cruza `limite_seco` em 10 min (ciclo inicia), sobe em pulsos com espera de estabilização entre eles e o ciclo termina ao cruzar `limite_retorno`. A faixa entre os dois limites evita liga-desliga.
 
 ## Parâmetros gerais
 
@@ -41,6 +85,15 @@ Os valores padrão são pontos de partida. A escala de umidade só tem significa
 Volume máximo de um ciclo por vaso ≈ `max_pulsos_ciclo × min(pulso_ms, tempo_maximo_bomba_ms) × vazão`. Com os padrões e 8,5 mL/s: 5 × 3 s × 8,5 = **127,5 mL**. Confira se o vaso comporta isso sem vazar.
 
 ## Validação
+
+```mermaid
+flowchart LR
+    P["página valida<br/>no navegador"] -- "erro ao lado do vaso" --> U["usuário corrige"]
+    P -- ok --> F["POST /api/config"] --> V["firmware valida de novo<br/>storage/validacao.h"]
+    V -- "qualquer campo inválido" --> R["400 com a lista de erros<br/>nada é gravado"]
+    V -- ok --> N[("NVS")] --> E["evento config_alterada<br/>tópico config republicado"]
+    N -. "boot: blob de versão diferente<br/>ou fora da faixa" .-> D["padrões"]
+```
 
 - A página valida cada campo no navegador e mostra o erro ao lado do vaso.
 - O firmware valida **de novo** (`storage/validacao.h`). Se qualquer campo for inválido, **nada é gravado** e a resposta é `400` com a lista de erros.
@@ -62,6 +115,17 @@ Regras do histórico diário:
 
 As rotas `GET` (página, `/api/status`, `/api/config`, `/api/rede`) são abertas na rede local e não devolvem senhas. As rotas `POST` exigem `admin` + senha (HTTP Basic). Para chamadas com o cabeçalho `X-Requested-With`, como as da própria página, o 401 vem em JSON sem `WWW-Authenticate`, para o navegador não abrir o popup nativo.
 
+| Método | Rota | Função |
+|---|---|---|
+| GET | `/api/status` | estado completo: vasos, boia, autonomia, rede, fila, relógio, versão |
+| GET | `/api/config` | parâmetros atuais (sem senhas) |
+| GET | `/api/rede` | Wi-Fi e MQTT configurados (sem senhas) |
+| POST | `/api/config` | altera parâmetros de vasos e gerais (campos omitidos mantêm o valor) |
+| POST | `/api/rede` | Wi-Fi, broker, usuário, senha MQTT; reinicia |
+| POST | `/api/reservatorio/volume` | informa o volume medido |
+| POST | `/api/reservatorio/reposicao` | registra água adicionada |
+| POST | `/api/bomba/teste` | liga uma bomba por `duracao_ms` para calibrar a vazão |
+
 ```bash
 H=http://microclima.local; A='admin:SUA_SENHA'; J='Content-Type: application/json'
 curl -u "$A" $H/api/status
@@ -82,3 +146,5 @@ O cabeçalho `Content-Type: application/json` é obrigatório (sem ele o servido
 | `vaso0..3`, `global`, `autonomia`, `rede`, `boot` | `/index.html`, `/ca.pem`, `/fila/*.log`, `/fila/estado` |
 
 Para voltar aos padrões de fábrica: `pio run -t erase` e grave firmware e página novamente.
+
+**Veja também:** [calibracao.md](calibracao.md) · [funcionamento-offline.md](funcionamento-offline.md) · [../firmware/esp32-irrigacao/README.md](../firmware/esp32-irrigacao/README.md)

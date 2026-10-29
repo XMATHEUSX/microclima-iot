@@ -1,45 +1,93 @@
-# Microclima IoT — irrigação automática para quatro vasos
+<div align="center">
 
-Projeto da disciplina de Internet das Coisas — Engenharia de Computação, UTFPR Pato Branco.
+# 🌱 Microclima IoT
 
-Sistema de irrigação com ESP32 que mede a umidade de cada vaso, rega **somente o vaso que precisa**, bloqueia as bombas quando o reservatório está baixo, estima quantos dias a água deve durar e envia o histórico para um Grafana na nuvem. **A decisão de regar é sempre local**: com a internet ou a VPS fora do ar, a irrigação continua.
+**Irrigação automática para quatro vasos, com decisão local no ESP32 e histórico na nuvem**
 
-```text
-Sensores de umidade (4) + boia
-              │
-            ESP32 ──── página web local (configuração)
-   NVS · LittleFS · RTC DS3231
-              │ Wi-Fi + MQTT/TLS (8883)
-              ▼
-         VPS Hetzner (Docker)
- Mosquitto → Telegraf → InfluxDB → Grafana (HTTPS via Caddy)
-```
+[![ESP32](https://img.shields.io/badge/ESP32-PlatformIO%20%2B%20Arduino-blue?logo=espressif&logoColor=white)](firmware/esp32-irrigacao)
+[![MQTT](https://img.shields.io/badge/MQTT-TLS%208883%20%C2%B7%20QoS%201-purple?logo=eclipsemosquitto&logoColor=white)](docs/topicos-mqtt.md)
+[![Grafana](https://img.shields.io/badge/Grafana-dashboard%20%2B%20alertas-orange?logo=grafana&logoColor=white)](server/grafana)
+[![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-24%20passando-brightgreen)](docs/testes.md)
+[![Status](https://img.shields.io/badge/status-valida%C3%A7%C3%A3o%20em%20bancada-yellow)](docs/cronograma.md)
 
-| Pasta | Conteúdo |
-|---|---|
-| [`firmware/esp32-irrigacao`](firmware/esp32-irrigacao) | Firmware PlatformIO (Arduino + FreeRTOS), página web e testes unitários |
-| [`server`](server) | `docker-compose.yml`, Mosquitto, Telegraf, InfluxDB, Grafana (dashboard provisionado), scripts para o servidor pessoal |
-| [`docs`](docs) | Arquitetura, tópicos MQTT, configuração, calibração, offline, testes, instalação da VPS |
-| [`docs/handoff.md`](docs/handoff.md) | Especificação original do projeto (objetivo, escopo, critérios de aceite) |
-| [`docs/cronograma.md`](docs/cronograma.md) | Cronograma semanal até a apresentação final, marcos e riscos |
-| [`docs/apresentacao`](docs/apresentacao) | Slides do pitch |
-| [`hardware`](hardware) | Lista de componentes, ligações e a cabeça modular do vaso |
-| [`firmware/aula05-mqtt-status`](firmware/aula05-mqtt-status) | Sketch da Aula 5: primeiro contato do ESP32 com MQTT, retained e Last Will |
-| [`evidencias`](evidencias) | Registro de testes, erros, soluções e capturas, ligado às Issues |
+Projeto da disciplina de Internet das Coisas · Engenharia de Computação · UTFPR Pato Branco
 
-**Status:** estrutura inicial. Lógica de controle coberta por 24 testes unitários, firmware compila para 1 e 4 canais, pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados. **Ainda não foi testado em hardware real** — siga a [ordem de implementação](#ordem-de-implementação) começando por um único canal.
+</div>
 
 ---
 
-## 1. Qual problema o sistema resolve?
+O sistema mede a umidade de cada vaso, rega **somente o vaso que precisa**, bloqueia as bombas quando o reservatório está baixo, estima quantos dias a água deve durar e envia o histórico para um Grafana na nuvem. **A decisão de regar é sempre local**: com a internet ou a VPS fora do ar, a irrigação continua.
+
+```mermaid
+flowchart LR
+    subgraph casa["🏠 Casa — rede local"]
+        direction LR
+        S["4 sensores capacitivos<br/>de umidade do solo"] --> E
+        B["Boia de nível<br/>do reservatório"] --> E
+        R["RTC DS3231"] --- E
+        E["<b>ESP32</b><br/>decisão local de rega<br/>NVS · LittleFS"] --> D["Driver<br/>(relé / ULN2003)"] --> P["4 microbombas<br/>uma por vez"]
+        E --- W["Página web local<br/>microclima.local"]
+    end
+    subgraph vps["☁️ VPS Hetzner — Docker"]
+        direction LR
+        M["Mosquitto<br/>8883 TLS · ACL"] --> T["Telegraf"] --> I["InfluxDB"] --> G["Grafana<br/>dashboard + alertas ntfy"]
+    end
+    E -- "MQTT · QoS 1 · TLS<br/>só publica" --> M
+    style E fill:#e8f0fe,stroke:#1f6feb,stroke-width:2px
+    style G fill:#fff4e5,stroke:#f49d1a
+```
+
+## Nesta página
+
+1. [Mapa do repositório](#mapa-do-repositório)
+2. [Estado do projeto](#estado-do-projeto)
+3. [Perguntas e respostas do MVP](#perguntas-e-respostas-do-mvp) — problema, público, dados, sensores, decisão de rega, MQTT, broker, offline, autonomia, configuração, calibração, VPS, Grafana, testes
+4. [Teste MQTT da Aula 5](#teste-mqtt-da-aula-5)
+5. [Ordem de implementação](#ordem-de-implementação)
+6. [Fora do MVP e avisos](#fora-do-mvp)
+
+## Mapa do repositório
+
+| Pasta | Conteúdo |
+|---|---|
+| [`firmware/esp32-irrigacao`](firmware/esp32-irrigacao) | Firmware PlatformIO (Arduino + FreeRTOS), página web local e testes unitários |
+| [`server`](server) | `docker-compose.yml`, Mosquitto, Telegraf, InfluxDB, Grafana provisionado e scripts de operação |
+| [`docs`](docs) | [Índice da documentação](docs/README.md): arquitetura, MQTT, configuração, calibração, offline, testes, VPS, cronograma |
+| [`docs/handoff.md`](docs/handoff.md) | Especificação original (objetivo, escopo, critérios de aceite) |
+| [`docs/apresentacao`](docs/apresentacao) | Slides do pitch |
+| [`hardware`](hardware) | [Esquema de ligações](hardware/ligacoes.md), [lista de componentes](hardware/lista-componentes.md) e a [cabeça modular](hardware/cabeca-modular.md) impressa em 3D |
+| [`firmware/aula05-mqtt-status`](firmware/aula05-mqtt-status) | Sketch da Aula 5: primeiro contato do ESP32 com MQTT, retained e Last Will |
+| [`evidencias`](evidencias) | Registro de testes, erros, soluções e capturas, ligado às Issues |
+
+## Estado do projeto
+
+| Pronto | Em andamento |
+|---|---|
+| Lógica de controle coberta por 24 testes unitários; firmware compila para 1 e 4 canais | Validação em bancada com sensores, bombas, boia e RTC reais (componentes chegam após 10/11) |
+| Pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados; alertas por ntfy | Calibração, montagem nos vasos e teste de 72 h |
+| ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | Relatório e apresentação final |
+| Cabeça modular do vaso modelada e com STL prontos | Impressão e ajuste de medidas |
+
+Plano semana a semana, marcos e riscos: [docs/cronograma.md](docs/cronograma.md).
+
+<p align="center">
+  <img src="docs/img/cabeca-modular-vistas.png" alt="Cabeça modular do vaso em três vistas" width="900"><br>
+  <sub>Cabeça modular do vaso (v2): protege a eletrônica do sensor, fixa a profundidade e posiciona a saída de água. <a href="hardware/cabeca-modular.md">Detalhes</a>.</sub>
+</p>
+
+---
+
+## Perguntas e respostas do MVP
+
+### 1. Qual problema o sistema resolve?
 
 Plantas em vaso dependem de rega regular, e quem viaja, trabalha fora o dia inteiro ou simplesmente esquece acaba com plantas secas (ou encharcadas por excesso de compensação). O sistema mantém a umidade de cada vaso dentro de uma faixa configurada, sem intervenção, e avisa quando a água do reservatório está acabando.
 
-## 2. Quem é o público?
+### 2. Quem é o público?
 
 Pessoas que cultivam plantas em casa — apartamento, varanda, janela — e precisam de alguns dias de autonomia durante ausências. O MVP atende até quatro vasos com um reservatório compartilhado e exige tomada (não há bateria no MVP).
 
-## 3. Quais dados são coletados?
+### 3. Quais dados são coletados?
 
 | Dado | Origem | Frequência |
 |---|---|---|
@@ -51,17 +99,35 @@ Pessoas que cultivam plantas em casa — apartamento, varanda, janela — e prec
 | Saúde do dispositivo: RSSI, fila offline, uptime, RTC/NTP | firmware | a cada 60 s (online) |
 | Ambiente: temperatura e umidade do ar (SHT31), luminosidade (BH1750) | sensores I²C | leitura a cada 10 s; envio junto com a telemetria |
 
-Todos os dados levam `timestamp` do RTC. Detalhes em [docs/topicos-mqtt.md](docs/topicos-mqtt.md).
+Todos os dados levam `timestamp` do RTC. Formato de cada mensagem em [docs/topicos-mqtt.md](docs/topicos-mqtt.md).
 
-## 4. Por que cada sensor é necessário?
+### 4. Por que cada sensor é necessário?
 
 - **Sensor capacitivo de umidade (um por vaso):** é a única forma de saber se *aquele* vaso precisa de água. Capacitivo em vez de resistivo porque os eletrodos não ficam expostos e não corroem com a corrente.
 - **Boia de nível baixo:** microbombas submersíveis se danificam funcionando a seco. A boia bloqueia todas as bombas antes disso. Ela **não mede litros** — só "normal/baixo".
 - **RTC DS3231:** mantém o horário sem internet, para que eventos registrados offline tenham o horário correto e o cálculo de consumo diário vire o dia na hora certa.
 
-## 5. Como o ESP32 decide regar?
+### 5. Como o ESP32 decide regar?
 
 Cada vaso tem uma máquina de estados própria ([`irrigation_logic.h`](firmware/esp32-irrigacao/src/irrigation/irrigation_logic.h)):
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> OCIOSO
+    OCIOSO --> PENDENTE: umidade abaixo de limite_seco
+    PENDENTE --> REGANDO: vez da bomba (uma por vez, rodízio)
+    REGANDO --> ESTABILIZANDO: fim do pulso
+    ESTABILIZANDO --> OCIOSO: umidade ≥ limite_retorno
+    ESTABILIZANDO --> PENDENTE: ainda seco, pulsos abaixo do máximo
+    ESTABILIZANDO --> FALHA: max_pulsos_ciclo sem recuperar
+    FALHA --> OCIOSO: fim de pausa_falha_ms
+    note right of FALHA
+        Boia baixa: bomba cortada na hora,
+        PENDENTE e ESTABILIZANDO voltam a OCIOSO.
+        Sensor inválido: nunca inicia rega.
+    end note
+```
 
 1. **Boia baixa → nenhuma bomba liga.** Uma bomba ligada é cortada na hora.
 2. Umidade **abaixo de `limite_seco`** → o vaso entra em ciclo de rega.
@@ -73,19 +139,37 @@ Cada vaso tem uma máquina de estados própria ([`irrigation_logic.h`](firmware/
 
 Camadas de segurança: um temporizador de hardware desliga o GPIO exatamente ao fim de cada pulso (mesmo que o firmware trave), teto absoluto de 30 s por acionamento, watchdog na tarefa de controle e bombas desligadas como primeira instrução do boot.
 
-## 6. Qual é o papel do MQTT?
+### 6. Qual é o papel do MQTT?
 
 Levar telemetria e eventos do ESP32 para a VPS. O ESP32 é **apenas publicador** (QoS 1, só remove uma mensagem da fila local após o PUBACK do broker). Ele não assina tópicos de comando: o Grafana e a nuvem **não controlam as bombas**. O tópico `estado` usa mensagem retida e *Last Will* para indicar quando o dispositivo cai.
 
-## 7. Onde fica o broker?
+### 7. Onde fica o broker?
 
-Na VPS da Hetzner, no contêiner Mosquitto, porta **8883 com TLS** (certificado Let's Encrypt emitido pelo Caddy). Cada cliente tem usuário e senha próprios e a ACL limita o ESP32 a *escrever* em `microclima/irrigacao/#` e o Telegraf a *ler*. A porta 1883 sem TLS só existe dentro da rede interna do Docker.
+Na VPS da Hetzner, no contêiner Mosquitto, porta **8883 com TLS** (certificado Let's Encrypt emitido pelo Caddy). Cada cliente tem usuário e senha próprios e a ACL limita o ESP32 a *escrever* em `microclima/irrigacao/#` e o Telegraf a *ler*. A porta 1883 sem TLS só existe dentro da rede interna do Docker. A ACL foi validada em [evidencias/2026-10-22-validacao-acl-mosquitto.md](evidencias/2026-10-22-validacao-acl-mosquitto.md).
 
-## 8. O que acontece quando a internet cai?
+### 8. O que acontece quando a internet cai?
 
-Nada muda na irrigação: sensores, boia, decisão de rega, limites na NVS e página web local continuam funcionando. Telemetria e eventos são gravados em uma **fila no LittleFS** (até ~900 KiB: cerca de 3,5 dias com quatro vasos gravando a cada 10 min, além dos eventos) com horário do RTC. Na reconexão, a fila é reenviada em ordem; reenvios não duplicam dados no InfluxDB porque cada ponto é gravado com o timestamp original. Se faltar **energia**, o MVP para. Ver [docs/funcionamento-offline.md](docs/funcionamento-offline.md).
+Nada muda na irrigação: sensores, boia, decisão de rega, limites na NVS e página web local continuam funcionando. Telemetria e eventos são gravados em uma **fila no LittleFS** (até ~900 KiB: cerca de 3,5 dias com quatro vasos gravando a cada 10 min, além dos eventos) com horário do RTC.
 
-## 9. Como a autonomia da água é estimada?
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Tarefa de controle
+    participant F as Fila (LittleFS)
+    participant M as Mosquitto
+    participant I as InfluxDB
+    C->>F: grava evento com ts_ms do RTC
+    Note over F,M: internet fora: a fila cresce, a rega continua
+    F-->>M: reconectou: publica QoS 1, em ordem
+    M-->>F: PUBACK
+    F->>F: remove a mensagem confirmada
+    M->>I: Telegraf grava com o ts_ms original
+    Note over I: mesmo ponto reenviado sobrescreve: sem duplicação
+```
+
+Na reconexão, a fila é reenviada em ordem; reenvios não duplicam dados no InfluxDB porque cada ponto é gravado com o timestamp original. Se faltar **energia**, o MVP para. Ver [docs/funcionamento-offline.md](docs/funcionamento-offline.md).
+
+### 9. Como a autonomia da água é estimada?
 
 ```text
 consumo de cada pulso  = vazão calibrada da bomba (mL/s) × tempo ligada (s)
@@ -96,18 +180,18 @@ dias restantes         = água útil restante ÷ consumo médio diário
 
 Sem vazão calibrada, sem volume informado ou com menos de 2 dias completos de histórico, a página e o Grafana mostram **"Autonomia indisponível: dados insuficientes"** com o motivo. É uma **estimativa** — não garante um número fixo de dias. Ver [docs/configuracao.md](docs/configuracao.md#reservatório-e-autonomia).
 
-## 10. Como configurar cada vaso?
+### 10. Como configurar cada vaso?
 
 Pela página local do ESP32 (`http://microclima.local` ou o IP mostrado no monitor serial). Qualquer pessoa na rede local abre a página e vê o estado sem senha; alterar algo pede o usuário `admin` e a senha da página. Para cada vaso: habilitar, limite de solo seco, limite de recuperação, tempo máximo da bomba, calibração do sensor e vazão. A página valida os valores antes de enviar, o firmware valida de novo e só grava na NVS se tudo estiver correto. Ver [docs/configuracao.md](docs/configuracao.md).
 
-## 11. Como calibrar os sensores e as bombas?
+### 11. Como calibrar os sensores e as bombas?
 
 - **Sensor:** registrar a leitura (mV) no ar/solo seco e na água/solo encharcado e salvar como pontos seco/molhado — a página tem botões "usar leitura atual".
 - **Bomba:** na página, ligar a bomba por um tempo fixo com a saída em um copo medidor, informar os mL medidos e a página calcula a vazão. Repetir 3× e usar a média.
 
 Passo a passo em [docs/calibracao.md](docs/calibracao.md).
 
-## 12. Como executar os serviços na VPS?
+### 12. Como executar os serviços na VPS?
 
 Os serviços rodam no servidor pessoal, compartilhado com outros projetos e com um Caddy já existente que faz o HTTPS. A pasta [`server/`](server) segue as convenções desse servidor (`/opt/microclima`, `.env` fora do Git, backups em `/opt/backups`, cron etiquetado).
 
@@ -124,17 +208,23 @@ docker compose up -d
 
 Guia completo (DNS na Cloudflare, Caddy compartilhado, firewall, cron de certificado e backup): [docs/instalacao-vps.md](docs/instalacao-vps.md).
 
-## 13. Como visualizar os dados no Grafana?
+### 13. Como visualizar os dados no Grafana?
 
-Acesse `https://<GRAFANA_DOMINIO>` com o usuário do `.env`. O dashboard **Microclima — Irrigação** já vem provisionado: autonomia, situação da estimativa, boia, dispositivo online/offline, fila offline, falhas no período, umidade por vaso com o limite de cada um, acionamentos e consumo por dia, água útil, sinal Wi-Fi e a tabela de eventos. Para testar sem hardware: `./scripts/simular-dispositivo.sh`.
+Acesse `https://<GRAFANA_DOMINIO>` com o usuário do `.env`. O dashboard **Microclima — Irrigação** já vem provisionado: autonomia, situação da estimativa, boia, dispositivo online/offline, fila offline, falhas no período, umidade por vaso com o limite de cada um, acionamentos e consumo por dia, água útil, sinal Wi-Fi, ambiente e a tabela de eventos. Quatro regras de alerta notificam pelo app **ntfy**: reservatório baixo, dispositivo offline, vaso seco por 2 h e rega sem resposta. Para testar sem hardware: `./scripts/simular-dispositivo.sh`.
 
-## 14. Como reproduzir os testes do MVP?
+### 14. Como reproduzir os testes do MVP?
 
-- **Testes unitários (no PC, sem hardware):** `cd firmware/esp32-irrigacao && pio test -e native`
-- **Pipeline de dados sem hardware:** `server/scripts/simular-dispositivo.sh`
-- **Testes de bancada e o teste de 72 h:** roteiro com critérios de aprovação em [docs/testes.md](docs/testes.md), mapeado para cada critério de aceite do MVP.
+| Nível | Como | Precisa de |
+|---|---|---|
+| Unitários (lógica pura) | `cd firmware/esp32-irrigacao && pio test -e native` | só o PC |
+| Integração da nuvem | `server/scripts/simular-dispositivo.sh` | VPS |
+| Bancada e campo (T1–T13) | roteiro com critérios de aprovação em [docs/testes.md](docs/testes.md) | hardware |
 
-## 15. Como reproduzir o teste MQTT da Aula 5?
+Cada teste de bancada está mapeado para um critério de aceite do MVP e gera um registro em [`evidencias/`](evidencias).
+
+---
+
+## Teste MQTT da Aula 5
 
 Este teste isola a rede e o MQTT antes de acrescentar sensores. O ESP32 publica seu estado no broker público EMQX, e o MQTTX Web mostra as mensagens.
 
@@ -155,7 +245,7 @@ Este teste isola a rede e o MQTT antes de acrescentar sensores. O ESP32 publica 
 
 **Resultado esperado:** uma mensagem `online` a cada 5 s no MQTTX, com `numero` crescente. Ao cortar a alimentação do ESP32, o broker publica a mensagem `offline` depois do keep alive de 15 s.
 
-`secrets.h` está no `.gitignore`. Antes de cada commit, confira com `git status` que ele não aparece. Registre o resultado em [`evidencias`](evidencias) com o modelo de teste.
+`secrets.h` está no `.gitignore`. Antes de cada commit, confira com `git status` que ele não aparece. Registre o resultado em [`evidencias`](evidencias) com o modelo de teste (Issues [#1](https://github.com/XMATHEUSX/microclima-iot/issues/1) e [#2](https://github.com/XMATHEUSX/microclima-iot/issues/2)).
 
 ---
 
@@ -163,7 +253,15 @@ Este teste isola a rede e o MQTT antes de acrescentar sensores. O ESP32 publica 
 
 Primeiro **um único canal funcional**, depois replicar:
 
-1. Firmware mínimo (`pio run -e esp32-1canal`) → 2. ler um sensor → 3. acionar uma bomba por driver → 4. boia e bloqueio → 5. página web → 6. NVS → 7. **quatro vasos** (`esp32-4canais`) → 8. RTC → 9. LittleFS e fila offline → 10. MQTT → 11. VPS → 12. dashboards → 13. consumo e autonomia → 14. teste de queda de internet → 15. documentação de instalação e calibração.
+```mermaid
+flowchart LR
+    A["1. firmware mínimo<br/>esp32-1canal"] --> B["2. ler um sensor"] --> C["3. bomba<br/>por driver"] --> D["4. boia e<br/>bloqueio"] --> E2["5. página web"] --> F["6. NVS"]
+    F --> G["7. quatro vasos<br/>esp32-4canais"] --> H["8. RTC"] --> I["9. LittleFS<br/>fila offline"] --> J["10. MQTT"] --> K["11. VPS"]
+    K --> L["12. dashboards"] --> M["13. consumo e<br/>autonomia"] --> N["14. queda de<br/>internet"] --> O["15. instalação e<br/>calibração"]
+    style A fill:#e9f7ef
+    style G fill:#e9f7ef
+    style N fill:#fff4e5
+```
 
 O código dos passos 1–13 já existe; o trabalho agora é validar cada um em bancada, nessa ordem. As datas estão em [docs/cronograma.md](docs/cronograma.md).
 
