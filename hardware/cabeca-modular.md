@@ -2,7 +2,7 @@
 
 Peça impressa em 3D que fica sobre cada vaso e reúne **sensor de umidade + saída de água + passagem dos cabos**. Ela padroniza a instalação (mesma profundidade do sensor e mesma posição do gotejamento em todos os vasos), o que deixa a calibração e a comparação entre vasos mais confiáveis.
 
-> Status: proposta de projeto. Dimensões e fixação ainda precisam ser validadas com os vasos e sensores reais.
+> Status: v2 modelada em `modelos/` (encaixe em C na borda, braço para o centro do vaso). Dimensões ainda precisam ser validadas com os vasos e sensores reais.
 
 ## Funções
 
