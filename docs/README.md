@@ -15,6 +15,7 @@ flowchart TD
     V --> T
     T --> O["funcionamento-offline.md<br/>o que acontece sem internet"]
     T --> K["cronograma.md<br/>quando cada coisa acontece"]
+    K --> P["pendencias.md<br/>o que falta, item a item"]
 ```
 
 ## Documentos
@@ -29,6 +30,7 @@ flowchart TD
 | [testes.md](testes.md) | quem valida o MVP | Testes unitários, integração da nuvem, bancada T1–T12 e o teste de 72 h |
 | [instalacao-vps.md](instalacao-vps.md) | quem administra o servidor | DNS, Caddy compartilhado, certificados, firewall, cron, operação, limitações |
 | [cronograma.md](cronograma.md) | equipe e avaliadores | Semanas, marcos, riscos e o plano caso os componentes atrasem |
+| [pendencias.md](pendencias.md) | equipe | Lista exata do que falta: hardware, testes, documentação, servidor; cada item com dependência e semana |
 | [handoff.md](handoff.md) | referência | Especificação original: objetivo, escopo, critérios de sucesso |
 | [../hardware/ligacoes.md](../hardware/ligacoes.md) | quem monta a bancada | Esquema de ligações, opções de driver, boia à prova de falha, checklist |
 | [../hardware/lista-componentes.md](../hardware/lista-componentes.md) | quem compra | Eletrônica, hidráulica, ferramentas, consumo |

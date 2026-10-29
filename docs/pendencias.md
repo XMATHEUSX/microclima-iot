@@ -1,0 +1,90 @@
+# Pendências
+
+Lista exata do que falta para o MVP, levantada em 29/10/2026. O que já está pronto ficou de fora de propósito; o estado geral está em [cronograma.md](cronograma.md#onde-o-projeto-está-2910). Cada item aponta o documento que descreve como fazê-lo e a semana do cronograma em que entra.
+
+**Nesta página:** [Caminho crítico](#caminho-crítico) · [Hardware e bancada](#1-hardware-e-bancada) · [Testes e evidências](#2-testes-e-evidências) · [Documentação, relatório e apresentação](#3-documentação-relatório-e-apresentação) · [Servidor e firmware](#4-servidor-e-firmware-opcionais) · [Como manter esta lista](#como-manter-esta-lista)
+
+## Caminho crítico
+
+```mermaid
+flowchart LR
+    H1["H1 conferir pedido<br/>e comprar o que falta"] --> HW(["componentes<br/>chegam após 10/11"])
+    TA["T-A, T-B<br/>Issues 1 e 2"] --> HW
+    TC["T-C arquivos de<br/>evidência T1–T12"] --> HW
+    D5["D5 rascunho<br/>do relatório"] --> HW
+    HW --> S1["S1 um canal<br/>H2 H4 H5 H6<br/>T3 T4 T5 T6 T9"]
+    S1 --> S2["S2 quatro canais<br/>H3 H7 H8<br/>T1 T2 T11 T12<br/>calibração"]
+    S2 --> S3["S3 integração<br/>T10 T7 T8<br/>histórico 2 dias"]
+    S3 --> S4["S4 T13 72 h<br/>D1 D2 D7"]
+    S4 --> S5["S5 D5 D6 D8 D10<br/>apresentação"]
+    style HW fill:#fff3cd,stroke:#d39e00
+    style S4 fill:#f8d7da,stroke:#c9302c
+```
+
+Resumo: H1 hoje; T-A, T-B, T-C e o rascunho do relatório (D5) até 10/11; depois H2 a H8 e os testes na ordem acima até 29/11; T13 de 30/11 a 03/12; entrega na semana de 07/12. O único item sem data que depende só de uma decisão é o desenho no Fritzing (D4).
+
+## 1. Hardware e bancada
+
+Bloqueado até os componentes chegarem, exceto H1.
+
+| # | Item | Depende de | Onde está descrito | Semana |
+|---|---|---|---|---|
+| H1 | Conferir o pedido contra a lista de componentes e comprar localmente o que não veio: fonte 5 V 3 A, capacitor 470–1000 µF, reservatório com tampa, mangueira de silicone, protoboard ou placa de bornes, diodos 1N4007, conector P4 | nada | [lista-componentes.md](../hardware/lista-componentes.md) | S0 |
+| H2 | Imprimir uma cabeça modular (vaso 1) e conferir o encaixe do sensor, da borda do vaso, da mangueira e do cabo | impressora 3D | [modelos/README.md](../hardware/modelos/README.md) | S1 |
+| H3 | Corrigir `pcb_w`, `borda`, `mang_od` e `cabo_d` no modelo e imprimir as quatro | H2 e sensores reais | idem | S2 |
+| H4 | Testar cada um dos 5 sensores em 3,3 V no ar e na água; separar o reserva | sensores | [calibracao.md](calibracao.md) | S1 |
+| H5 | Conferir com multímetro se o relé HW-316A é ativo em nível baixo; se for, trocar `BOMBA_ATIVA_EM_ALTO` para `false` em `config.h` | relé | [ligacoes.md](../hardware/ligacoes.md) | S1 |
+| H6 | Primeiro boot com as bombas desconectadas, observando se algum relé estala no reset; se estalar, pull-ups de 4,7–10 kΩ | H5 | idem | S1 |
+| H7 | Montagem completa: fonte, ESP32, relé, 4 bombas, 4 sensores, boia, RTC, caixa da eletrônica acima do nível da água, cabos identificados | H1–H6 | [ligacoes.md](../hardware/ligacoes.md) | S2 |
+| H8 | Vasos com substrato e plantas, cabeças instaladas, mangueiras passadas | H3 e H7 | [cabeca-modular.md](../hardware/cabeca-modular.md) | S2 |
+| H9 | Decidir se o SHT31 e o BH1750 entram na montagem (opcionais, fora dos critérios de aceite) | terem sido comprados | [topicos-mqtt.md](topicos-mqtt.md) | S2 |
+
+## 2. Testes e evidências
+
+Nenhum teste de bancada foi executado ainda. A pasta `evidencias/` tem só os dois registros de 22/10 (ESP32 real na VPS e ACL do Mosquitto).
+
+| # | Item | Precisa de | Semana |
+|---|---|---|---|
+| T-A | Issue [#1](https://github.com/XMATHEUSX/microclima-iot/issues/1): rodar o sketch da Aula 5 no EMQX, capturar o MQTTX Web, registrar em `evidencias/` e fechar | só o ESP32 | S0 |
+| T-B | Issue [#2](https://github.com/XMATHEUSX/microclima-iot/issues/2): cortar a alimentação, medir o tempo até o Last Will, verificar que o `online` retido sobrescreve o `offline` antigo, registrar e fechar | só o ESP32 | S0 |
+| T-C | Criar os 12 arquivos de evidência de T1 a T12 a partir de [modelo-teste.md](../evidencias/modelo-teste.md), já com objetivo, montagem e passos preenchidos | nada | S0 |
+| Nuvem | Marcar formalmente os três primeiros itens da integração da nuvem em [testes.md](testes.md#2-integração-da-nuvem-sem-esp32): 48 pontos de umidade, deduplicação do evento repetido e todos os painéis com dados. Só a ACL tem evidência | VPS | S0 |
+| T3, T4, T5, T6, T9 | Um canal: bomba correta, tempo máximo, boia (inclusive fio solto e corte durante o pulso), persistência na NVS, horário sem internet | H4 a H6 | S1 |
+| Calibração 1 | Pontos seco e molhado do sensor 1 e vazão da bomba 1 em 3 medições | S1 | S1 |
+| T1, T2, T11, T12 | Quatro canais: leitura independente, limites próprios, vaso sem resposta, dados insuficientes | H7 | S2 |
+| Calibração 2 | Tabela de calibração completa dos 4 sensores e das 4 bombas, mais `reserva_ml` da boia | H7 | S2 |
+| T10, T7, T8 | Caminho completo por 1 h, 2 h sem roteador, reenvio sem duplicação com reinício durante a drenagem e consulta Flux de `msg_id` | H8 | S3 |
+| Histórico | Sistema ligado sem interrupção a partir de 27/11 para os 2 dias que a autonomia exige | T10 | S3 |
+| T13 | 72 h de 30/11 a 03/12: medição diária de volume medido e estimado, uma queda de internet de 1 h ou mais, tabela de erro preenchida | tudo acima | S4 |
+
+## 3. Documentação, relatório e apresentação
+
+| # | Item | Situação | Semana |
+|---|---|---|---|
+| D1 | Fotos reais: bancada montada, vasos com as cabeças, caixa da eletrônica | não existem; `evidencias/capturas/` está vazia | S2–S3 |
+| D2 | Captura do dashboard do Grafana com dados de sensor real | o InfluxDB só tem dados simulados e os do ESP32 sem sensores de 22/10 | S3 |
+| D3 | Captura da página local do ESP32 com os quatro vasos | precisa do ESP32 ligado com `esp32-4canais` | S2 |
+| D4 | Desenho de protoboard no Fritzing, além do [esquema em SVG](img/ligacoes-esquema.svg) | opcional; exportar PNG para `docs/img/` e referenciar em `hardware/ligacoes.md` | decisão |
+| D5 | Relatório final. Não existe rascunho. Seções que já podem ser escritas hoje: problema, público, dados, arquitetura, decisão local de rega, camadas de segurança, MQTT/TLS, offline, autonomia, VPS. Seções que esperam a bancada: resultados de T1 a T13, tabela de calibração, erro estimado × medido, limitações | 0 % | S0 e S4 |
+| D6 | Slides finais. O único arquivo é o pitch de 10/09, anterior a todo o firmware e à VPS | desatualizado | S0 e S5 |
+| D7 | Vídeo de reserva da demonstração, gravado durante o T13 | — | S4 |
+| D8 | Atualizar o README ao fim: trocar o status "validação em bancada" pelo resultado, badge de testes com o número final, passo 15 da ordem de implementação revisado | — | S5 |
+| D9 | `handoff.md` ficou no formato original por ser a especificação de entrada. Receber o mesmo padrão visual é opcional | decisão | — |
+| D10 | Tag `v1.0.0` no commit testado e merge de `feature/status-mqtt` em `main` | branch 25 commits à frente | S5 |
+
+## 4. Servidor e firmware (opcionais)
+
+Não bloqueiam o MVP; estão listados como limitações em [instalacao-vps.md](instalacao-vps.md#segurança--limitações-conhecidas-do-mvp).
+
+- **Tokens com escopo no InfluxDB** para o Telegraf e o Grafana, em vez do token de administrador.
+- **Cópia dos backups para fora do servidor** de tempos em tempos.
+- **Senhas padrão** `MC_AP_SENHA` e `MC_ADMIN_SENHA_PADRAO` trocadas no `platformio.ini` antes da gravação de uso real.
+- **Alerta de dispositivo offline** fica disparado no ntfy enquanto o ESP32 não estiver conectado de forma contínua. É esperado; silenciar até a S3 se incomodar.
+
+## Como manter esta lista
+
+1. Ao concluir um item, risque a linha (`~~texto~~`) e aponte a evidência ou o commit.
+2. Item novo entra na tabela da frente correspondente, com dependência e semana.
+3. Ao fim de cada semana, conferir esta página junto com as caixas do [cronograma](cronograma.md#semana-a-semana).
+
+**Veja também:** [cronograma.md](cronograma.md) · [testes.md](testes.md) · [../evidencias/README.md](../evidencias/README.md#pendentes)

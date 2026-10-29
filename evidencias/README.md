@@ -25,6 +25,8 @@ Nunca inclua senhas, tokens, SSID privado ou dados pessoais em capturas. Recorte
 
 ## Pendentes
 
+A lista completa de pendências do projeto (hardware, documentação, servidor) está em [docs/pendencias.md](../docs/pendencias.md); aqui ficam só os testes a registrar.
+
 | Teste | Origem | Precisa de | Previsto |
 |---|---|---|---|
 | Publicação de estado MQTT da Aula 5 no broker EMQX | Issue [#1](https://github.com/XMATHEUSX/microclima-iot/issues/1) | só o ESP32 | S0 do [cronograma](../docs/cronograma.md) |

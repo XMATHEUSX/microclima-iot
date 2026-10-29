@@ -31,6 +31,8 @@ gantt
 
 ## Onde o projeto está (29/10)
 
+A lista item a item, com dependências e documento de referência, está em [pendencias.md](pendencias.md).
+
 | Pronto | Pendente |
 |---|---|
 | Firmware dos passos 1–13 da [ordem de implementação](../README.md#ordem-de-implementação), 24 testes unitários passando | Nenhum passo validado com sensor, bomba, boia ou RTC reais |
