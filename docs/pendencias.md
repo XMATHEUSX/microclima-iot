@@ -83,12 +83,12 @@ Não bloqueiam o MVP; estão listados como limitações em [instalacao-vps.md](i
 
 ## 5. Configuração remota por MQTT (fora do MVP)
 
-Adicionada em 12/11. O código compila para os dois ambientes, as guardas têm testes unitários e a ACL e o script foram testados em um broker local ([evidência](../evidencias/2026-11-12-config-remota-acl-e-script.md)). **Ainda não rodou no ESP32 nem no servidor.**
+Adicionada em 12/11. O código compila para os dois ambientes, as guardas têm testes unitários e a ACL e o script foram testados em um broker local ([evidência](../evidencias/2026-11-12-config-remota-acl-e-script.md)). A parte do servidor foi aplicada e verificada em 12/11. **Ainda não rodou no ESP32.**
 
 | # | Item | Depende de |
 |---|---|---|
 | R1 | Gravar o firmware com `MC_COMANDO_REMOTO=1` e conferir no monitor serial a linha `[comando] configuracao remota ativa` | ESP32 |
-| R2 | No servidor: preencher `MQTT_OPERADOR_SENHA` no `.env`, enviar a ACL nova (`deploy.sh`), rodar `criar-usuarios-mqtt.sh` e recarregar o Mosquitto | acesso ao servidor |
+| R2 | ~~No servidor: preencher `MQTT_OPERADOR_SENHA` no `.env`, enviar a ACL nova, rodar `criar-usuarios-mqtt.sh` e recarregar o Mosquitto~~ Feito em 12/11, com backup em `/opt/backups/microclima/config-remota-20261112-222712` ([evidência](../evidencias/2026-11-12-config-remota-acl-e-script.md#no-servidor-1211)) | acesso ao servidor |
 | R3 | Teste de ponta a ponta: `config-remota.sh vaso 1 limite_seco=30`, conferir a resposta, o tópico `config` e o evento `config_alterada_remota` no Grafana | R1 e R2 |
 | R4 | Testes negativos no ESP32 real: campo `cal_seco_mv`, valor fora da faixa, JSON inválido, mensagem retida, dois comandos em menos de 5 s | R3 |
 | R5 | Conferir que a rega e a fila offline não mudam de comportamento com a assinatura ativa (repetir T7 e T10) | S3 |

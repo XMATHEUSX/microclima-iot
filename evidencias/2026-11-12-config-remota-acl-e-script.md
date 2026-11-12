@@ -2,7 +2,7 @@
 
 - **Data:** 12/11/2026
 - **O que foi testado:** a nova `server/mosquitto/acl` (usuário `operador` e leitura de `comando/config` pelo dispositivo) e o script `server/scripts/config-remota.sh`.
-- **O que NÃO foi testado:** o firmware no ESP32 real e o broker do servidor. O "dispositivo" aqui é um `mosquitto_sub`/`mosquitto_pub` que responde aos comandos. Ver R1 a R5 em [docs/pendencias.md](../docs/pendencias.md#5-configuração-remota-por-mqtt-fora-do-mvp).
+- **O que NÃO foi testado:** o firmware no ESP32 real. O "dispositivo" aqui é um `mosquitto_sub`/`mosquitto_pub` que responde aos comandos. O broker do servidor foi verificado depois, no mesmo dia ([abaixo](#no-servidor-1211)). Ver R1 a R5 em [docs/pendencias.md](../docs/pendencias.md#5-configuração-remota-por-mqtt-fora-do-mvp).
 
 ## Montagem
 
@@ -58,6 +58,28 @@ flowchart LR
 1. O script esperava a linha `SUBACK` da saída de depuração do `mosquitto_sub`, que fica em buffer quando não vai para um terminal. Passou a aguardar um intervalo fixo e conferir se o assinante continua vivo.
 2. A limpeza no `trap EXIT` usava uma variável `local` já fora de escopo, o que fazia um envio bem-sucedido sair com código 1. As variáveis da limpeza viraram globais.
 3. No modo Docker, o contêiner assinante sobrevivia ao fim do script. Ele agora recebe um nome e é removido na limpeza.
+
+## No servidor (12/11)
+
+A ACL nova, o `criar-usuarios-mqtt.sh` novo e o `config-remota.sh` foram copiados para `/opt/microclima`, sem o `deploy.sh` completo (Telegraf e Grafana não foram recriados). A senha do `operador` foi gerada no servidor e existe só no `.env` de lá. O Mosquitto recebeu SIGHUP e não foi reiniciado. Backup dos arquivos anteriores: `/opt/backups/microclima/config-remota-20261112-222712`.
+
+| Verificação no broker do servidor (porta 1883 interna) | Resultado |
+|---|---|
+| `esp32-irrigacao-01`, `telegraf` e `operador` autenticam com as senhas do `.env` | ok |
+| `operador` com senha errada | recusado |
+| dispositivo publica, telegraf recebe (controle) | chega |
+| operador publica `comando/config`, dispositivo recebe | chega |
+| operador escreve fora de `comando/config` (`teste-acl`, `comando/resposta`) | bloqueado |
+| telegraf escreve `comando/config` | bloqueado |
+| dispositivo publica `comando/resposta`, operador recebe | chega |
+| operador lê telemetria e comandos alheios | bloqueado |
+| dispositivo lê qualquer tópico além de `comando/config` | bloqueado |
+| operador lê os retidos `estado` e `config` | ok (`estado` mostrava `online: false`: o ESP32 estava desligado) |
+| Telegraf sem erros depois da recarga; certificado da porta 8883 válido | ok |
+
+Para desfazer: restaurar `acl` e `passwd` do backup, remover as duas linhas `MQTT_OPERADOR_*` do `.env` e `docker compose kill -s SIGHUP mosquitto`.
+
+O Mosquitto avisa, a cada recarga, que `mosquitto/acl` é legível por todos e não pertence ao usuário `mosquitto`. O aviso já existia antes desta mudança e não foi tratado aqui.
 
 ## Firmware
 
