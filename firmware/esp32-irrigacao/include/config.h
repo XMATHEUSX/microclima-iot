@@ -31,8 +31,11 @@ constexpr uint8_t PINOS_SENSOR[MAX_VASOS] = {32, 33, 34, 35};
 // NUNCA ligar a bomba diretamente no GPIO.
 // Evitados: pinos de strapping (0, 2, 5, 12, 15), flash (6-11) e 1/3 (UART).
 constexpr uint8_t PINOS_BOMBA[MAX_VASOS] = {25, 26, 27, 13};
-// Nível lógico que liga a bomba (HIGH para MOSFET canal N low-side).
-constexpr bool BOMBA_ATIVA_EM_ALTO = true;
+// Nível lógico que liga a bomba.
+// Módulo relé HW-316A: aciona com o IN em 0 V (ativo em nível baixo),
+// confirmado em bancada em 2026-11-11 (IN1 no GND => clique + LED).
+// Para driver ULN2003 ou MOSFET canal N low-side, use true.
+constexpr bool BOMBA_ATIVA_EM_ALTO = false;
 
 // Boia de nível baixo: contato entre o GPIO e o GND, pull-up interno.
 // Ligação à prova de falha: contato FECHADO = água normal (GPIO em LOW).
