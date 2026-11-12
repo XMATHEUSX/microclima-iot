@@ -33,7 +33,7 @@ Bloqueado até os componentes chegarem, exceto H1.
 | H2 | Imprimir uma cabeça modular (vaso 1) e conferir o encaixe do sensor, da borda do vaso, da mangueira e do cabo | impressora 3D | [modelos/README.md](../hardware/modelos/README.md) | S1 |
 | H3 | Corrigir `pcb_w`, `borda`, `mang_od` e `cabo_d` no modelo e imprimir as quatro | H2 e sensores reais | idem | S2 |
 | H4 | Testar cada um dos 5 sensores em 3,3 V no ar e na água; separar o reserva | sensores | [calibracao.md](calibracao.md) | S1 |
-| H5 | Conferir com multímetro se o relé HW-316A é ativo em nível baixo; se for, trocar `BOMBA_ATIVA_EM_ALTO` para `false` em `config.h` | relé | [ligacoes.md](../hardware/ligacoes.md) | S1 |
+| H5 | ~~Conferir se o relé HW-316A é ativo em nível baixo; se for, trocar `BOMBA_ATIVA_EM_ALTO` para `false` em `config.h`~~ Feito em 11/11: ativo em nível baixo (IN1 no GND: clique e LED), `config.h` corrigido no commit `3633083`. Falta a conferência de continuidade COM–NO com multímetro | relé | [ligacoes.md](../hardware/ligacoes.md) | S1 |
 | H6 | Primeiro boot com as bombas desconectadas, observando se algum relé estala no reset; se estalar, pull-ups de 4,7–10 kΩ | H5 | idem | S1 |
 | H7 | Montagem completa: fonte, ESP32, relé, 4 bombas, 4 sensores, boia, RTC, caixa da eletrônica acima do nível da água, cabos identificados | H1–H6 | [ligacoes.md](../hardware/ligacoes.md) | S2 |
 | H8 | Vasos com substrato e plantas, cabeças instaladas, mangueiras passadas | H3 e H7 | [cabeca-modular.md](../hardware/cabeca-modular.md) | S2 |

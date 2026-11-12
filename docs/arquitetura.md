@@ -86,7 +86,7 @@ Assim, uma conexão TLS lenta ou um DNS travado na tarefa de rede nunca atrasa o
 | `net/` | `wifi_mgr.cpp` | estação + ponto de acesso de contingência, mDNS |
 | `web/` | `portal.cpp` + `data/index.html` | API REST e página de configuração |
 
-Os arquivos marcados como **lógica pura** não usam Arduino e são testados no PC (`pio test -e native`). É essa separação que permite 24 testes unitários sem hardware.
+Os arquivos marcados como **lógica pura** não usam Arduino e são testados no PC (`pio test -e native`). É essa separação que permite 34 testes unitários sem hardware.
 
 ## Estados de cada vaso
 

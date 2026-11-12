@@ -7,7 +7,7 @@
 [![ESP32](https://img.shields.io/badge/ESP32-PlatformIO%20%2B%20Arduino-blue?logo=espressif&logoColor=white)](firmware/esp32-irrigacao)
 [![MQTT](https://img.shields.io/badge/MQTT-TLS%208883%20%C2%B7%20QoS%201-purple?logo=eclipsemosquitto&logoColor=white)](docs/topicos-mqtt.md)
 [![Grafana](https://img.shields.io/badge/Grafana-dashboard%20%2B%20alertas-orange?logo=grafana&logoColor=white)](server/grafana)
-[![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-24%20passando-brightgreen)](docs/testes.md)
+[![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-34%20passando-brightgreen)](docs/testes.md)
 [![Status](https://img.shields.io/badge/status-valida%C3%A7%C3%A3o%20em%20bancada-yellow)](docs/cronograma.md)
 
 Projeto da disciplina de Internet das Coisas · Engenharia de Computação · UTFPR Pato Branco
@@ -42,9 +42,10 @@ flowchart LR
 1. [Mapa do repositório](#mapa-do-repositório)
 2. [Estado do projeto](#estado-do-projeto)
 3. [Perguntas e respostas do MVP](#perguntas-e-respostas-do-mvp) — problema, público, dados, sensores, decisão de rega, MQTT, broker, offline, autonomia, configuração, calibração, VPS, Grafana, testes
-4. [Teste MQTT da Aula 5](#teste-mqtt-da-aula-5)
-5. [Ordem de implementação](#ordem-de-implementação)
-6. [Fora do MVP e avisos](#fora-do-mvp)
+4. [Gravar o firmware](#gravar-o-firmware)
+5. [Teste MQTT da Aula 5](#teste-mqtt-da-aula-5)
+6. [Ordem de implementação](#ordem-de-implementação)
+7. [Fora do MVP e avisos](#fora-do-mvp)
 
 ## Mapa do repositório
 
@@ -63,12 +64,12 @@ flowchart LR
 
 | Pronto | Em andamento |
 |---|---|
-| Lógica de controle coberta por 24 testes unitários; firmware compila para 1 e 4 canais | Validação em bancada com sensores, bombas, boia e RTC reais (componentes chegam após 10/11) |
+| Lógica de controle coberta por 34 testes unitários; firmware compila para 1 e 4 canais | Validação em bancada com sensores, bombas, boia e RTC reais, iniciada em 11/11 pelo módulo relé HW-316A (ativo em nível baixo) |
 | Pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados; alertas por ntfy | Calibração, montagem nos vasos e teste de 72 h |
 | ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | Relatório e apresentação final |
 | Cabeça modular do vaso modelada e com STL prontos | Impressão e ajuste de medidas |
 
-Plano semana a semana, marcos e riscos: [docs/cronograma.md](docs/cronograma.md).
+Plano semana a semana, marcos e riscos: [docs/cronograma.md](docs/cronograma.md). O que falta, item a item: [docs/pendencias.md](docs/pendencias.md).
 
 <p align="center">
   <img src="docs/img/cabeca-modular-vistas.png" alt="Cabeça modular do vaso em três vistas" width="900"><br>
@@ -106,6 +107,7 @@ Todos os dados levam `timestamp` do RTC. Formato de cada mensagem em [docs/topic
 - **Sensor capacitivo de umidade (um por vaso):** é a única forma de saber se *aquele* vaso precisa de água. Capacitivo em vez de resistivo porque os eletrodos não ficam expostos e não corroem com a corrente.
 - **Boia de nível baixo:** microbombas submersíveis se danificam funcionando a seco. A boia bloqueia todas as bombas antes disso. Ela **não mede litros** — só "normal/baixo".
 - **RTC DS3231:** mantém o horário sem internet, para que eventos registrados offline tenham o horário correto e o cálculo de consumo diário vire o dia na hora certa.
+- **SHT31 e BH1750 (opcionais):** temperatura, umidade do ar e luminosidade dão contexto ao histórico (por que um vaso secou mais rápido em certo dia). Não entram na decisão de rega nem nos critérios de aceite do MVP; sem eles, o firmware apenas omite esses campos da telemetria.
 
 ### 5. Como o ESP32 decide regar?
 
@@ -221,6 +223,21 @@ Acesse `https://<GRAFANA_DOMINIO>` com o usuário do `.env`. O dashboard **Micro
 | Bancada e campo (T1–T13) | roteiro com critérios de aprovação em [docs/testes.md](docs/testes.md) | hardware |
 
 Cada teste de bancada está mapeado para um critério de aceite do MVP e gera um registro em [`evidencias/`](evidencias).
+
+---
+
+## Gravar o firmware
+
+```bash
+cd firmware/esp32-irrigacao
+./scripts/baixar-ca.sh               # data/ca.pem (raízes Let's Encrypt, para o MQTT/TLS)
+cp secrets.ini.example secrets.ini   # opcional: Wi-Fi, broker e usuário MQTT já na 1ª gravação
+pio run -e esp32-1canal -t uploadfs  # página web + ca.pem (LittleFS)
+pio run -e esp32-1canal -t upload    # firmware
+pio device monitor                   # 115200 baud
+```
+
+Comece por `esp32-1canal` (um sensor, uma bomba, boia) e passe para `esp32-4canais` depois de validar um canal. Antes de ligar as bombas, confira em [`include/config.h`](firmware/esp32-irrigacao/include/config.h) se `BOMBA_ATIVA_EM_ALTO` corresponde ao seu driver: `false` para o módulo relé HW-316A, `true` para ULN2003 ou MOSFET canal N. Detalhes, ponto de acesso de configuração e avisos sobre o `uploadfs`: [firmware/esp32-irrigacao/README.md](firmware/esp32-irrigacao/README.md).
 
 ---
 

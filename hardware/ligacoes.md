@@ -118,7 +118,7 @@ flowchart TD
     C --> D{"LED acende e<br/>relé estala?"}
     D -- sim --> E["<b>ativo em nível BAIXO</b><br/>config.h: BOMBA_ATIVA_EM_ALTO = false"]
     D -- não --> F["ligar IN1 ao 3V3"] --> G{"aciona agora?"}
-    G -- sim --> H["<b>ativo em nível ALTO</b><br/>config.h fica como está (true)"]
+    G -- sim --> H["<b>ativo em nível ALTO</b><br/>config.h: BOMBA_ATIVA_EM_ALTO = true"]
     G -- não --> X
     E --> I["confirmar com multímetro:<br/>COM–NO aberto em repouso, ~0 Ω acionado"]
     H --> I
@@ -126,15 +126,16 @@ flowchart TD
     style H fill:#e9f7ef
 ```
 
-O firmware atualmente está configurado para nível alto:
+Desde 11/11/2026 o firmware está configurado para nível baixo, que foi o que o módulo comprado mostrou na bancada (IN1 no GND: clique e LED):
 ```cpp
 // include/config.h
-constexpr bool BOMBA_ATIVA_EM_ALTO = true;
+constexpr bool BOMBA_ATIVA_EM_ALTO = false;
 ```
+Para ULN2003 (opção A) ou MOSFET canal N (opção B), volte o valor para `true`.
 
 **Problema:** a maioria esmagadora dos módulos relé comerciais de 4 canais (incluindo o HW-316A) utiliza lógica **ativa em nível baixo (Active LOW)**. Nesses módulos, o LED do optoacoplador é ligado entre o VCC e o pino de entrada IN: quando o GPIO vai para nível lógico BAIXO (GND / 0 V), a corrente flui pelo LED interno, o optoacoplador conduz e a bobina do relé é energizada. Quando o GPIO está em nível ALTO, a diferença de tensão é insuficiente ou nula, e o relé fica desligado.
 
-Se o módulo for Active LOW e o firmware estiver com `BOMBA_ATIVA_EM_ALTO = true`, as bombas funcionarão de forma invertida: permanecerão ligadas o tempo todo e só desligarão durante o pulso de rega!
+Se a polaridade do firmware não corresponder à do módulo (por exemplo, módulo Active LOW com `BOMBA_ATIVA_EM_ALTO = true`), as bombas funcionarão de forma invertida: permanecerão ligadas o tempo todo e só desligarão durante o pulso de rega!
 
 #### Como conferir com multímetro (antes de conectar as bombas)
 
@@ -149,12 +150,11 @@ Se o módulo for Active LOW e o firmware estiver com `BOMBA_ATIVA_EM_ALTO = true
 
 #### O que mudar no firmware
 
-Se o teste com multímetro confirmar que o módulo é ativo em nível baixo, altere em `firmware/esp32-irrigacao/include/config.h`:
+O valor em `firmware/esp32-irrigacao/include/config.h` deve acompanhar o resultado do teste acima:
 ```cpp
-// Trocar de true para false quando validado no hardware real:
-constexpr bool BOMBA_ATIVA_EM_ALTO = false;
+constexpr bool BOMBA_ATIVA_EM_ALTO = false;  // HW-316A, ativo em nível baixo
 ```
-> **IMPORTANTE:** Por regra de segurança do projeto, **não altere o valor no `config.h` agora**. Deixe em `true` até realizar a conferência física com multímetro na bancada.
+> **Situação em 11/11/2026:** o passo 3 foi feito com o módulo comprado (IN1 no GND: clique e LED) e o valor passou para `false`. A conferência de continuidade COM–NO do passo 4 ainda não foi registrada; faça-a antes de conectar as bombas. Se trocar o módulo ou o driver, repita o teste antes de gravar.
 
 ### Risco de acionamento espúrio no boot
 

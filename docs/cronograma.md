@@ -35,7 +35,7 @@ A lista item a item, com dependências e documento de referência, está em [pen
 
 | Pronto | Pendente |
 |---|---|
-| Firmware dos passos 1–13 da [ordem de implementação](../README.md#ordem-de-implementação), 24 testes unitários passando | Nenhum passo validado com sensor, bomba, boia ou RTC reais |
+| Firmware dos passos 1–13 da [ordem de implementação](../README.md#ordem-de-implementação), 34 testes unitários passando | Nenhum passo validado com sensor, bomba, boia ou RTC reais |
 | Pipeline Mosquitto → Telegraf → InfluxDB → Grafana com dados simulados; alertas por ntfy | Dashboards e alertas ainda não viram dados de sensor real |
 | ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](../evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | Testes de bancada T1–T12 e o teste de 72 h (T13) de [testes.md](testes.md) |
 | Cabeça modular v2 modelada (`hardware/modelos/`) | Imprimir, conferir encaixe, ajustar medidas |
@@ -80,6 +80,7 @@ Escrever antes do hardware:
 
 Componentes chegam entre 10 e 13/11. Firmware em `pio run -e esp32-1canal`. Se chegarem na sexta, S1 vira o fim de semana 14–15/11.
 
+- [x] Polaridade do módulo relé HW-316A conferida: ativo em nível baixo (IN1 no GND: clique e LED); `BOMBA_ATIVA_EM_ALTO = false` em `config.h`. *(11/11, commit `3633083`)*
 - [ ] Testar **cada** sensor em 3,3 V no ar e na água antes de montar qualquer coisa; separar o reserva.
 - [ ] Sensor 1: pontos seco/molhado ([calibracao.md](calibracao.md)).
 - [ ] Driver + bomba 1 pela fonte de 5 V/3 A, com o capacitor; conferir se o ESP32 não reinicia ao ligar a bomba (*brownout*).
