@@ -7,6 +7,7 @@
 #include <cmath>
 #include "app_state.h"
 #include "cliente_mqtt.h"
+#include "comando_remoto.h"
 #include "net/wifi_mgr.h"
 #include "rtc/relogio.h"
 #include "storage/nvs_config.h"
@@ -201,6 +202,7 @@ void publicar_estado() {
     doc["boia"] = copia.boia_baixa ? "baixo" : "normal";
     doc["bomba_ativa"] = copia.bomba_ativa >= 0 ? copia.bomba_ativa + 1 : 0;
     doc["num_vasos"] = NUM_VASOS;
+    doc["comando_remoto"] = MC_COMANDO_REMOTO != 0;
     doc["heap_livre"] = ESP.getFreeHeap();
     char buf[512];
     serializeJson(doc, buf, sizeof buf);
@@ -288,6 +290,7 @@ void iniciar(const ConfigRede& rede, uint32_t boot) {
     snprintf(s_top_ambiente, sizeof s_top_ambiente, "%s/ambiente", PREFIXO);
     s_fila.iniciar();
     carregar_ca();
+    comando_remoto::iniciar(PREFIXO, s_rede.device_id);  // sem efeito com MC_COMANDO_REMOTO=0
 }
 
 void manter() {
@@ -316,6 +319,7 @@ void manter() {
         s_ult_estado = agora - 3600000UL;  // força publicar estado agora
     }
 
+    comando_remoto::manter();  // antes dos eventos: a alteração remota já sai nesta volta
     processar_eventos();
 
     ConfigGlobal g;

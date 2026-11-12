@@ -23,7 +23,7 @@ flowchart TD
 | Documento | Para quem | Responde |
 |---|---|---|
 | [arquitetura.md](arquitetura.md) | quem vai ler ou alterar o firmware | Como as duas tarefas se dividem, módulos, estados de cada vaso, medições no InfluxDB, decisões de projeto |
-| [topicos-mqtt.md](topicos-mqtt.md) | quem integra ou audita os dados | Tópicos, QoS, retenção, formato JSON de cada mensagem, catálogo de eventos |
+| [topicos-mqtt.md](topicos-mqtt.md) | quem integra ou audita os dados | Tópicos, QoS, retenção, formato JSON de cada mensagem, catálogo de eventos, comando remoto |
 | [configuracao.md](configuracao.md) | quem opera o sistema | Primeiro acesso, parâmetros por vaso e gerais, validação, reservatório, API REST |
 | [calibracao.md](calibracao.md) | quem instala nos vasos | Calibrar sensores, vazão das bombas, reserva da boia, verificar a estimativa |
 | [funcionamento-offline.md](funcionamento-offline.md) | quem avalia a robustez | Fila write-ahead, reenvio sem duplicação, relógio, reconexão, falta de energia |

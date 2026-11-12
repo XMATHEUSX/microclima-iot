@@ -364,6 +364,98 @@ void test_validade_sensor_oscilando_no_limite() {
     TEST_ASSERT_FALSE(v.valida());
 }
 
+// ---------------------------------------------------------------------------
+// Comando remoto (MQTT): lista de campos permitidos e guarda antes/depois
+// ---------------------------------------------------------------------------
+void test_remoto_campos_permitidos() {
+    TEST_ASSERT_TRUE(campo_remoto_vaso_permitido("vaso_id"));
+    TEST_ASSERT_TRUE(campo_remoto_vaso_permitido("limite_seco"));
+    TEST_ASSERT_TRUE(campo_remoto_vaso_permitido("limite_retorno"));
+    TEST_ASSERT_TRUE(campo_remoto_vaso_permitido("tempo_maximo_bomba_ms"));
+    TEST_ASSERT_TRUE(campo_remoto_vaso_permitido("habilitado"));
+    TEST_ASSERT_TRUE(campo_remoto_global_permitido("pulso_ms"));
+    TEST_ASSERT_TRUE(campo_remoto_global_permitido("intervalo_telemetria_s"));
+    TEST_ASSERT_TRUE(campo_remoto_raiz_permitido("cmd_id"));
+    TEST_ASSERT_TRUE(campo_remoto_raiz_permitido("vasos"));
+    TEST_ASSERT_TRUE(campo_remoto_raiz_permitido("global"));
+}
+
+void test_remoto_campos_so_locais_recusados() {
+    // Calibração, vazão e reserva dependem de medição ao lado do equipamento.
+    TEST_ASSERT_FALSE(campo_remoto_vaso_permitido("cal_seco_mv"));
+    TEST_ASSERT_FALSE(campo_remoto_vaso_permitido("cal_molhado_mv"));
+    TEST_ASSERT_FALSE(campo_remoto_vaso_permitido("vazao_ml_s"));
+    TEST_ASSERT_FALSE(campo_remoto_global_permitido("reserva_ml"));
+    // Nada que acione bomba, mexa em rede ou informe volume existe no canal.
+    TEST_ASSERT_FALSE(campo_remoto_raiz_permitido("bomba"));
+    TEST_ASSERT_FALSE(campo_remoto_raiz_permitido("teste_bomba"));
+    TEST_ASSERT_FALSE(campo_remoto_raiz_permitido("rede"));
+    TEST_ASSERT_FALSE(campo_remoto_raiz_permitido("volume_ml"));
+    TEST_ASSERT_FALSE(campo_remoto_vaso_permitido("duracao_ms"));
+    // Comparação exata: sem prefixo, sem diferença de caixa, sem ponteiro nulo.
+    TEST_ASSERT_FALSE(campo_remoto_vaso_permitido("limite"));
+    TEST_ASSERT_FALSE(campo_remoto_vaso_permitido("Limite_Seco"));
+    TEST_ASSERT_FALSE(campo_remoto_vaso_permitido("limite_seco "));
+    TEST_ASSERT_FALSE(campo_remoto_vaso_permitido(""));
+    TEST_ASSERT_FALSE(campo_remoto_vaso_permitido(nullptr));
+}
+
+void test_remoto_cmd_id() {
+    TEST_ASSERT_TRUE(cmd_id_valido("a"));
+    TEST_ASSERT_TRUE(cmd_id_valido("cfg-1794503058_Ab"));
+    TEST_ASSERT_TRUE(cmd_id_valido("0123456789012345678901234567890123456789"));    // 40
+    TEST_ASSERT_FALSE(cmd_id_valido("01234567890123456789012345678901234567890"));  // 41
+    TEST_ASSERT_FALSE(cmd_id_valido(""));
+    TEST_ASSERT_FALSE(cmd_id_valido(nullptr));
+    TEST_ASSERT_FALSE(cmd_id_valido("com espaco"));
+    TEST_ASSERT_FALSE(cmd_id_valido("aspas\""));
+    TEST_ASSERT_FALSE(cmd_id_valido("quebra\n"));
+}
+
+void test_remoto_guarda_vaso() {
+    ConfigVaso antes = cfg[0];
+    ConfigVaso depois = antes;
+    depois.limite_seco = 30;
+    depois.limite_retorno = 50;
+    depois.tempo_maximo_bomba_ms = 4000;
+    depois.habilitado = false;
+    TEST_ASSERT_TRUE(validar_alteracao_remota(antes, depois).ok());   // só campos remotos mudaram
+
+    depois = antes; depois.cal_seco_mv = antes.cal_seco_mv + 1;
+    TEST_ASSERT_FALSE(validar_alteracao_remota(antes, depois).ok());
+    depois = antes; depois.cal_molhado_mv = antes.cal_molhado_mv + 1;
+    TEST_ASSERT_FALSE(validar_alteracao_remota(antes, depois).ok());
+    depois = antes; depois.vazao_ml_s = antes.vazao_ml_s + 0.1f;
+    TEST_ASSERT_FALSE(validar_alteracao_remota(antes, depois).ok());
+    depois = antes; depois.vaso_id = 2;
+    TEST_ASSERT_FALSE(validar_alteracao_remota(antes, depois).ok());
+}
+
+void test_remoto_guarda_global() {
+    ConfigGlobal depois = g;
+    depois.pulso_ms = 2500;
+    depois.estabilizacao_ms = 90000;
+    depois.max_pulsos_ciclo = 4;
+    depois.pausa_falha_ms = 3600000UL;
+    depois.intervalo_telemetria_s = 120;
+    depois.intervalo_offline_s = 900;
+    TEST_ASSERT_TRUE(validar_alteracao_remota(g, depois).ok());
+    depois.reserva_ml = g.reserva_ml + 50;
+    TEST_ASSERT_FALSE(validar_alteracao_remota(g, depois).ok());
+}
+
+void test_remoto_respeita_tetos_da_validacao_local() {
+    // O comando remoto passa pela mesma validar_vaso/validar_global da página:
+    // nenhum valor remoto ultrapassa o teto absoluto da bomba.
+    ConfigVaso v = cfg[0];
+    v.tempo_maximo_bomba_ms = TEMPO_BOMBA_ABSOLUTO_MAX_MS + 1;
+    TEST_ASSERT_TRUE(validar_alteracao_remota(cfg[0], v).ok());   // campo permitido...
+    TEST_ASSERT_FALSE(validar_vaso(v).ok());                      // ...mas o valor é recusado
+    ConfigGlobal gg = g;
+    gg.pulso_ms = TEMPO_BOMBA_ABSOLUTO_MAX_MS + 1;
+    TEST_ASSERT_FALSE(validar_global(gg).ok());
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_conversao_limites);
@@ -400,5 +492,11 @@ int main(int, char**) {
     RUN_TEST(test_ambiente_apenas_bh1750_presente);
     RUN_TEST(test_sht31_crc_umidade_invalido);
     RUN_TEST(test_sht31_extremos_da_escala);
+    RUN_TEST(test_remoto_campos_permitidos);
+    RUN_TEST(test_remoto_campos_so_locais_recusados);
+    RUN_TEST(test_remoto_cmd_id);
+    RUN_TEST(test_remoto_guarda_vaso);
+    RUN_TEST(test_remoto_guarda_global);
+    RUN_TEST(test_remoto_respeita_tetos_da_validacao_local);
     return UNITY_END();
 }

@@ -70,6 +70,8 @@ nano .env                    # senhas e token: openssl rand -base64 32
 
 Se mudar `MQTT_DISPOSITIVO_USUARIO`, altere também `mosquitto/acl`.
 
+O usuário `operador`, usado pela [configuração remota](configuracao.md#configuração-remota-mqtt), só é criado se `MQTT_OPERADOR_SENHA` estiver preenchida no `.env`. Com a senha vazia, ninguém consegue publicar no tópico de comando.
+
 ## 3. Caddy compartilhado e certificados
 
 ```mermaid
@@ -168,6 +170,9 @@ O arquivo `data/ca.pem` gravado no ESP32 (`firmware/esp32-irrigacao/scripts/baix
 | Atualizar arquivos do projeto | no seu computador: `server/scripts/deploy.sh` |
 | Atualizar imagens | `docker compose pull && docker compose up -d` |
 | Trocar senha MQTT | editar `.env` → `./scripts/criar-usuarios-mqtt.sh` → `docker compose restart mosquitto` |
+| Ligar a configuração remota | preencher `MQTT_OPERADOR_SENHA` no `.env` → `./scripts/criar-usuarios-mqtt.sh` → `docker compose kill -s HUP mosquitto` (relê `passwd` e `acl`) |
+| Desligar a configuração remota | esvaziar `MQTT_OPERADOR_SENHA` e repetir os dois comandos acima |
+| Alterar limites de fora de casa | no seu computador: `server/scripts/config-remota.sh vaso 2 limite_seco=30` |
 | Backup fora de hora | `./scripts/backup.sh manual` |
 | Restaurar InfluxDB | `docker cp` do `.tar.gz` para o contêiner e `influx restore --full <pasta> -t $INFLUX_TOKEN` |
 | Acessar o InfluxDB | `ssh -L 8086:127.0.0.1:8086 microclima-vps` e abrir `http://localhost:8086` |
@@ -179,6 +184,7 @@ O arquivo `data/ca.pem` gravado no ESP32 (`firmware/esp32-irrigacao/scripts/baix
 |---|---|---|
 | Telegraf e Grafana usam o token de administrador do InfluxDB | um vazamento dá acesso total ao banco | tokens com escopo (escrita para o Telegraf, leitura para o Grafana) pela UI do InfluxDB |
 | Um único usuário MQTT por dispositivo | não escala para vários ESP32 | `pattern write microclima/irrigacao/%u/#` na ACL e usuário no tópico |
+| Senha do `operador` permite alterar limites e tempos de rega | quem a obtiver pode desabilitar vasos ou mudar limites, dentro das faixas da validação; não liga bomba nem altera calibração ou rede | senha longa e exclusiva; deixar `MQTT_OPERADOR_SENHA` vazia quando não estiver viajando; conferir o evento `config_alterada_remota` no Grafana |
 | Grafana sem 2FA | força bruta na senha | senha forte; restringir por IP no Caddy |
 | Backups no mesmo servidor | perda do servidor perde os backups | copiar de tempos em tempos: `scp microclima-vps:/opt/backups/microclima/ARQUIVO .` |
 

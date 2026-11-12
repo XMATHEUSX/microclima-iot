@@ -8,6 +8,8 @@ flowchart LR
     C["Caddy compartilhado<br/>https://grafana.ficalscan.online"] --> G
     C -. certificado .-> M
     G -- alertas --> N["ntfy"]
+    O(["operador<br/>config-remota.sh"]) -. "comando/config (só parâmetros)" .-> M
+    M -. "comando/config" .-> E
 ```
 
 | Arquivo | Função |
@@ -19,7 +21,8 @@ flowchart LR
 | `telegraf/telegraf.conf` | cinco consumidores MQTT → medições do InfluxDB |
 | `grafana/` | datasource, dashboard, regras de alerta (`provisioning/alerting/alertas.yml`) e ponto de contato ntfy (`contatos.yml`, tópico em `MICROCLIMA_NTFY_TOPIC` no `.env`) |
 | `scripts/deploy.sh` | **roda no seu computador**: rsync para `/opt/microclima`, `docker compose up -d`, recria Telegraf e Grafana (só releem `telegraf.conf` e os alertas provisionados na partida) e manda SIGHUP ao Mosquitto (relê acl, passwd e certificados) |
-| `scripts/criar-usuarios-mqtt.sh` | gera `mosquitto/passwd` com hash a partir do `.env` |
+| `scripts/criar-usuarios-mqtt.sh` | gera `mosquitto/passwd` com hash a partir do `.env`; o usuário `operador` só entra se `MQTT_OPERADOR_SENHA` estiver preenchida |
+| `scripts/config-remota.sh` | **roda no seu computador**, de qualquer lugar: lê a configuração atual e altera limites, tempos e habilitação dos vasos por MQTT/TLS ([como usar](../docs/configuracao.md#configuração-remota-mqtt)) |
 | `scripts/copiar-certificados.sh` | copia o certificado do nome MQTT do volume do Caddy compartilhado para o Mosquitto e dá SIGHUP (cron diário) |
 | `scripts/backup.sh` | InfluxDB + Grafana para `/opt/backups/microclima` (cron diário) |
 | `scripts/simular-dispositivo.sh` | publica mensagens no formato do firmware para testar o pipeline sem ESP32 |

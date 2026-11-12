@@ -45,6 +45,7 @@ enum class TipoEvento : uint8_t {
     ReposicaoAgua,
     VolumeInformado,
     ConfigAlterada,
+    ConfigAlteradaRemota,  // parâmetros alterados por comando MQTT (comando/config)
     Inicializacao,
     MqttReconectado,
 };
@@ -65,6 +66,7 @@ inline const char* nome_evento(TipoEvento t) {
         case TipoEvento::ReposicaoAgua: return "reposicao_agua";
         case TipoEvento::VolumeInformado: return "volume_informado";
         case TipoEvento::ConfigAlterada: return "config_alterada";
+        case TipoEvento::ConfigAlteradaRemota: return "config_alterada_remota";
         case TipoEvento::Inicializacao: return "inicializacao";
         case TipoEvento::MqttReconectado: return "mqtt_reconectado";
     }

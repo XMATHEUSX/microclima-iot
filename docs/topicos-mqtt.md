@@ -2,11 +2,11 @@
 
 Contrato de dados entre o ESP32 e a nuvem: tópicos, QoS, retenção, formato JSON de cada mensagem e o catálogo de eventos.
 
-**Nesta página:** [Tópicos](#tópicos) · [Campos comuns](#campos-comuns) · [umidade](#vasonumidade) · [reservatorio](#reservatorionivel) · [autonomia](#autonomia) · [ambiente](#ambiente) · [eventos](#eventos) · [estado](#estado-retido) · [config](#config-retido) · [Observar ao vivo](#como-observar-ao-vivo)
+**Nesta página:** [Tópicos](#tópicos) · [Campos comuns](#campos-comuns) · [umidade](#vasonumidade) · [reservatorio](#reservatorionivel) · [autonomia](#autonomia) · [ambiente](#ambiente) · [eventos](#eventos) · [estado](#estado-retido) · [config](#config-retido) · [Comando remoto](#comando-remoto-comandoconfig-e-comandoresposta) · [Observar ao vivo](#como-observar-ao-vivo)
 
 ## Tópicos
 
-Prefixo: `microclima/irrigacao`. O ESP32 **só publica** (usuário com permissão `write` na ACL). Nenhum tópico de comando é assinado.
+Prefixo: `microclima/irrigacao`. O ESP32 publica telemetria e eventos e assina **um único tópico**, `comando/config`, por onde chegam alterações de parâmetros ([comando remoto](#comando-remoto-comandoconfig-e-comandoresposta)). Não existe tópico que acione bomba. Com o firmware compilado com `MC_COMANDO_REMOTO=0`, ele não assina nada.
 
 ```mermaid
 flowchart LR
@@ -20,10 +20,14 @@ flowchart LR
     P --> EV["eventos"]
     P --> ES["estado 📌 retido · LWT"]
     P --> CF["config 📌 retido"]
+    OP(["operador"]) -- "comando/config" --> P
+    P --> RS["comando/resposta"]
     V1 & V2 & V3 & V4 & R & A & AM & EV --> F["passam pela fila offline<br/>→ InfluxDB"]
     ES & CF --> D["publicação direta<br/>estado → InfluxDB · config só consulta"]
     style F fill:#e9f7ef
+    RS --> OP
     style D fill:#e8f0fe
+    style OP fill:#fff4e5,stroke:#f49d1a
 ```
 
 | Tópico | QoS | Retido | Via fila offline | Quando |
@@ -35,6 +39,8 @@ flowchart LR
 | `eventos` | 1 | não | sim | a cada evento |
 | `estado` | 1 | **sim** | não | a cada `intervalo_telemetria_s` com MQTT conectado; LWT na queda |
 | `config` | 1 | **sim** | não | na conexão e a cada alteração |
+| `comando/config` | 1 | **não** | não | publicado pelo operador; é o único tópico que o ESP32 assina |
+| `comando/resposta` | 1 | não | não | uma resposta por comando recebido |
 
 ## Campos comuns
 
@@ -145,7 +151,8 @@ Se o SHT31 estiver ausente ou falhar (sem ACK ou CRC errado), `temperatura` e `u
 | `boia_baixa` / `boia_normal` | — | — | mudança confirmada da boia |
 | `teste_bomba` | sim | `duracao_ms`, `vazao_ml_s`, `consumo_estimado_ml` | acionamento manual (calibração) |
 | `volume_informado` / `reposicao_agua` | — | `volume_ml` | informado pela página |
-| `config_alterada` | — | — | parâmetros gravados na NVS |
+| `config_alterada` | — | — | parâmetros gravados na NVS pela página local |
+| `config_alterada_remota` | — | — | parâmetros gravados na NVS por comando MQTT (`comando/config`) |
 | `inicializacao` | — | — | boot |
 | `mqtt_reconectado` | — | — | nova conexão após queda |
 
@@ -158,7 +165,7 @@ Se o SHT31 estiver ausente ou falhar (sem ACK ou CRC errado), `temperatura` e `u
   "device_id": "esp32-irrigacao-01", "timestamp": "...", "online": true, "firmware": "0.1.0",
   "boot": 12, "uptime_s": 3600, "rssi": -61, "ip": "192.168.0.50",
   "fila_bytes": 0, "fila_descartes": 0, "rtc_presente": true, "ntp_sincronizado": true,
-  "boia": "normal", "bomba_ativa": 0, "num_vasos": 4, "heap_livre": 181000
+  "boia": "normal", "bomba_ativa": 0, "num_vasos": 4, "comando_remoto": true, "heap_livre": 181000
 }
 ```
 
@@ -180,7 +187,82 @@ sequenceDiagram
 
 ## `config` (retido)
 
-Espelho da configuração atual (sem senhas), para consulta com `mosquitto_sub`. Não é gravado no InfluxDB e **não** é lido pelo ESP32.
+Espelho da configuração atual (sem senhas), para consulta com `mosquitto_sub`. Não é gravado no InfluxDB e **não** é lido pelo ESP32. É republicado depois de cada alteração, local ou remota, e é por ele que se confere o resultado de um comando.
+
+## Comando remoto (`comando/config` e `comando/resposta`)
+
+Permite ajustar parâmetros de fora de casa. Existe só quando o firmware é compilado com `-DMC_COMANDO_REMOTO=1` (padrão do `platformio.ini`); o campo `comando_remoto` do tópico `estado` informa se está ativo.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant O as Operador (config-remota.sh)
+    participant B as Mosquitto
+    participant E as ESP32
+    O->>B: SUBSCRIBE comando/resposta
+    O->>B: PUBLISH comando/config {cmd_id, vasos, global}
+    B->>E: entrega (o ESP32 só recebe se estiver conectado)
+    E->>E: campos permitidos? valores válidos?
+    alt tudo certo
+        E->>E: grava na NVS e aplica
+        E->>B: comando/resposta {cmd_id, ok: true}
+        E->>B: config (retido) com os novos valores
+        E->>B: eventos: config_alterada_remota
+    else qualquer erro
+        E->>B: comando/resposta {cmd_id, ok: false, erros}
+        Note over E: nada é gravado
+    end
+    B->>O: resposta com o mesmo cmd_id
+```
+
+Pedido, com o mesmo formato de `POST /api/config` mais o `cmd_id`:
+
+```json
+{
+  "cmd_id": "cfg-1794503058-17",
+  "vasos": [{"vaso_id": 2, "limite_seco": 30, "limite_retorno": 50}],
+  "global": {"pulso_ms": 2500}
+}
+```
+
+Resposta:
+
+```json
+{"device_id": "esp32-irrigacao-01", "cmd_id": "cfg-1794503058-17", "ok": true,
+ "erros": [], "vasos_alterados": [2], "global_alterado": true, "timestamp": "2026-11-12T22:10:00.000Z"}
+```
+
+| O que pode ser alterado | Campos |
+|---|---|
+| Por vaso (`vaso_id` obrigatório) | `limite_seco`, `limite_retorno`, `tempo_maximo_bomba_ms`, `habilitado` |
+| Gerais | `pulso_ms`, `estabilizacao_ms`, `max_pulsos_ciclo`, `pausa_falha_ms`, `intervalo_telemetria_s`, `intervalo_offline_s` |
+
+| O que **não** existe neste canal | Motivo |
+|---|---|
+| Ligar, desligar ou testar bomba | a decisão de regar é local; não há comando de acionamento |
+| `cal_seco_mv`, `cal_molhado_mv`, `vazao_ml_s`, `reserva_ml` | dependem de medição feita ao lado do equipamento |
+| Volume do reservatório e reposição de água | só quem encheu o reservatório sabe o valor |
+| Wi-Fi, broker, usuário e senhas | um erro deixaria o dispositivo inalcançável |
+
+Regras do firmware ([`comando_remoto.cpp`](../firmware/esp32-irrigacao/src/mqtt/comando_remoto.cpp)):
+
+- **Tudo ou nada.** Qualquer campo fora da lista, tipo errado ou valor fora da faixa recusa o comando inteiro. Campo desconhecido é recusado, e não ignorado, para que ninguém ache que alterou o que não alterou.
+- **Mesma validação da página local** (`validar_vaso` e `validar_global`): nenhum valor remoto passa do teto absoluto de 30 s por acionamento.
+- **Segunda barreira:** depois de montar a nova configuração, o firmware compara antes e depois e recusa se calibração, vazão ou reserva mudaram.
+- **`cmd_id` obrigatório**, de 1 a 40 caracteres (letras, dígitos, `-` e `_`); volta na resposta.
+- **Comando não fica guardado.** A sessão MQTT é limpa e o comando não deve ser retido: enviado com o ESP32 offline, ele se perde. Mensagem com a marca de retida é ignorada, para não ser reaplicada a cada reconexão.
+- **Limites:** JSON de até 900 bytes e no mínimo 5 s entre dois comandos aplicados, para não desgastar a NVS.
+
+Na ACL, só o usuário `operador` escreve em `comando/config`; ele lê `comando/resposta`, `config` e `estado`, e mais nada. Envio pelo script, de qualquer computador com internet:
+
+```bash
+cd server
+export MQTT_DOMINIO=mqtt.ficalscan.online MQTT_OPERADOR_SENHA='...'
+./scripts/config-remota.sh estado                               # está online?
+./scripts/config-remota.sh ver                                  # configuração atual
+./scripts/config-remota.sh vaso 2 limite_seco=30 limite_retorno=50
+./scripts/config-remota.sh global pulso_ms=2500
+```
 
 ## Como observar ao vivo
 

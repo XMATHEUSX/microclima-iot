@@ -2,7 +2,7 @@
 
 Como colocar o ESP32 na rede, o que cada parâmetro faz, como a validação funciona e como usar a API por scripts.
 
-**Nesta página:** [Primeiro acesso](#primeiro-acesso) · [Parâmetros por vaso](#parâmetros-por-vaso) · [Parâmetros gerais](#parâmetros-gerais) · [Validação](#validação) · [Reservatório e autonomia](#reservatório-e-autonomia) · [API](#api-para-scripts) · [Onde fica gravado](#onde-cada-coisa-fica-gravada)
+**Nesta página:** [Primeiro acesso](#primeiro-acesso) · [Parâmetros por vaso](#parâmetros-por-vaso) · [Parâmetros gerais](#parâmetros-gerais) · [Validação](#validação) · [Reservatório e autonomia](#reservatório-e-autonomia) · [API](#api-para-scripts) · [Configuração remota](#configuração-remota-mqtt) · [Onde fica gravado](#onde-cada-coisa-fica-gravada)
 
 ## Primeiro acesso
 
@@ -138,6 +138,46 @@ curl -u "$A" -H "$J" -X POST $H/api/bomba/teste            -d '{"vaso_id":1,"dur
 ```
 
 O cabeçalho `Content-Type: application/json` é obrigatório (sem ele o servidor do ESP32 não entrega o corpo). Campos omitidos em `POST /api/config` mantêm o valor atual.
+
+## Configuração remota (MQTT)
+
+Para ajustar o sistema de fora de casa, sem acesso à página local. Passa pelo broker da VPS, então **depende de internet nos dois lados**; sem ela, use a página.
+
+```mermaid
+flowchart LR
+    U["você, fora de casa<br/>config-remota.sh"] -- "MQTT/TLS 8883<br/>usuário operador" --> M["Mosquitto na VPS"]
+    M -- "comando/config" --> E["ESP32"]
+    E --> V{"campos permitidos<br/>e valores válidos?"}
+    V -- sim --> N[("NVS")] --> R["resposta ok<br/>config republicado<br/>evento config_alterada_remota"]
+    V -- não --> X["resposta com os erros<br/>nada é gravado"]
+    style X fill:#fde8ea,stroke:#d7263d
+    style N fill:#e9f7ef
+```
+
+| Pela página local | Por comando remoto |
+|---|---|
+| tudo | `limite_seco`, `limite_retorno`, `tempo_maximo_bomba_ms`, `habilitado` de cada vaso |
+| | `pulso_ms`, `estabilizacao_ms`, `max_pulsos_ciclo`, `pausa_falha_ms`, `intervalo_telemetria_s`, `intervalo_offline_s` |
+| calibração do sensor, vazão, `reserva_ml` | não |
+| volume do reservatório e reposição | não |
+| teste de bomba | não |
+| Wi-Fi, broker e senhas | não |
+
+```bash
+cd server
+export MQTT_DOMINIO=mqtt.ficalscan.online MQTT_OPERADOR_SENHA='...'   # ou no server/.env
+./scripts/config-remota.sh estado                                   # o dispositivo está online?
+./scripts/config-remota.sh ver                                      # valores atuais
+./scripts/config-remota.sh vaso 2 limite_seco=30 limite_retorno=50  # altera e mostra a resposta
+./scripts/config-remota.sh vaso 4 habilitado=false
+./scripts/config-remota.sh global pulso_ms=2500 max_pulsos_ciclo=4
+```
+
+O script precisa dos clientes do Mosquitto (`brew install mosquitto` ou `apt install mosquitto-clients`) ou do Docker. Ele sai com código 0 quando o ESP32 confirma, 1 quando recusa ou não responde, e 2 em erro de uso.
+
+Para funcionar, três coisas precisam estar no lugar: firmware gravado com `-DMC_COMANDO_REMOTO=1` (padrão do `platformio.ini`), ACL do broker com o usuário `operador` e a linha de leitura de `comando/config` para o dispositivo, e `MQTT_OPERADOR_SENHA` preenchida no `.env` do servidor antes de rodar `criar-usuarios-mqtt.sh`. Para desligar o recurso, basta uma delas: compile com `MC_COMANDO_REMOTO=0` ou deixe `MQTT_OPERADOR_SENHA` vazia.
+
+Formato das mensagens e regras do firmware: [topicos-mqtt.md](topicos-mqtt.md#comando-remoto-comandoconfig-e-comandoresposta).
 
 ## Onde cada coisa fica gravada
 

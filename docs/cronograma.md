@@ -35,7 +35,7 @@ A lista item a item, com dependências e documento de referência, está em [pen
 
 | Pronto | Pendente |
 |---|---|
-| Firmware dos passos 1–13 da [ordem de implementação](../README.md#ordem-de-implementação), 34 testes unitários passando | Nenhum passo validado com sensor, bomba, boia ou RTC reais |
+| Firmware dos passos 1–13 da [ordem de implementação](../README.md#ordem-de-implementação), 40 testes unitários passando | Nenhum passo validado com sensor, bomba, boia ou RTC reais |
 | Pipeline Mosquitto → Telegraf → InfluxDB → Grafana com dados simulados; alertas por ntfy | Dashboards e alertas ainda não viram dados de sensor real |
 | ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](../evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | Testes de bancada T1–T12 e o teste de 72 h (T13) de [testes.md](testes.md) |
 | Cabeça modular v2 modelada (`hardware/modelos/`) | Imprimir, conferir encaixe, ajustar medidas |

@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 #include <mqtt_client.h>
+#include <string.h>
+#include "config.h"
 
 namespace mc {
 namespace mqtt {
@@ -27,6 +29,39 @@ char s_senha[65];
 char s_lwt_topico[96];
 char s_lwt_payload[160];
 
+// Comando remoto: caixa de entrada de uma posição. O handler roda na tarefa do
+// esp-mqtt e só copia os bytes; JSON, validação e NVS ficam na tarefa de rede.
+char s_cmd_topico[96] = "";
+char s_cmd_buf[COMANDO_TAM_MAX + 1];
+volatile bool s_cmd_pendente = false;
+volatile uint32_t s_cmd_descartados = 0;
+
+void receber_dados(esp_mqtt_event_handle_t ev) {
+    if (s_cmd_topico[0] == 0) return;
+    // Mensagem maior que o buffer do esp-mqtt chega em pedaços: conta uma vez e ignora.
+    if (ev->current_data_offset != 0) return;
+    const bool topico_ok = ev->topic != nullptr && ev->topic_len == (int)strlen(s_cmd_topico) &&
+                           memcmp(ev->topic, s_cmd_topico, ev->topic_len) == 0;
+    if (!topico_ok) return;
+    // Retida: seria reaplicada a cada reconexão. Comando vale só no momento do envio.
+    const bool aceita = !ev->retain && ev->data_len == ev->total_data_len && ev->data_len > 0 &&
+                        ev->data_len <= (int)COMANDO_TAM_MAX;
+    bool guardado = false;
+    portENTER_CRITICAL(&s_mux);
+    if (aceita && !s_cmd_pendente) {
+        memcpy(s_cmd_buf, ev->data, ev->data_len);
+        s_cmd_buf[ev->data_len] = '\0';
+        s_cmd_pendente = true;
+        guardado = true;
+    } else {
+        s_cmd_descartados++;
+    }
+    portEXIT_CRITICAL(&s_mux);
+    if (!guardado)
+        Serial.printf("[mqtt] comando ignorado (retido=%d, %d de %d bytes, max %u)\n", (int)ev->retain,
+                      ev->data_len, ev->total_data_len, (unsigned)COMANDO_TAM_MAX);
+}
+
 void handler(void*, esp_event_base_t, int32_t id, void* dados) {
     auto* ev = static_cast<esp_mqtt_event_handle_t>(dados);
     switch ((esp_mqtt_event_id_t)id) {
@@ -34,6 +69,9 @@ void handler(void*, esp_event_base_t, int32_t id, void* dados) {
             s_conectado = true;
             s_conexoes++;
             Serial.println(F("[mqtt] conectado"));
+            // Sessão limpa: a assinatura é refeita a cada conexão e comandos
+            // enviados com o dispositivo fora do ar não ficam guardados no broker.
+            if (s_cmd_topico[0]) esp_mqtt_client_subscribe(s_cliente, s_cmd_topico, 1);
             break;
         case MQTT_EVENT_DISCONNECTED:
             if (s_conectado) Serial.println(F("[mqtt] desconectado"));
@@ -44,6 +82,9 @@ void handler(void*, esp_event_base_t, int32_t id, void* dados) {
             s_acks[s_ack_pos] = ev->msg_id;
             s_ack_pos = (s_ack_pos + 1) % N_ACKS;
             portEXIT_CRITICAL(&s_mux);
+            break;
+        case MQTT_EVENT_DATA:
+            receber_dados(ev);
             break;
         case MQTT_EVENT_ERROR:
             if (ev->error_handle && ev->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED)
@@ -119,6 +160,30 @@ bool confirmado(int msg_id) {
 }
 
 uint32_t conexoes() { return s_conexoes; }
+
+void definir_topico_comando(const char* topico) {
+    strlcpy(s_cmd_topico, topico ? topico : "", sizeof s_cmd_topico);
+}
+
+bool receber_comando(char* buf, size_t n) {
+    if (buf == nullptr || n == 0) return false;
+    bool ok = false;
+    portENTER_CRITICAL(&s_mux);
+    if (s_cmd_pendente) {
+        // Buffer do chamador pequeno demais: o comando é descartado, nunca truncado.
+        if (strlen(s_cmd_buf) < n) {
+            strcpy(buf, s_cmd_buf);
+            ok = true;
+        } else {
+            s_cmd_descartados++;
+        }
+        s_cmd_pendente = false;
+    }
+    portEXIT_CRITICAL(&s_mux);
+    return ok;
+}
+
+uint32_t comandos_descartados() { return s_cmd_descartados; }
 
 }  // namespace mqtt
 }  // namespace mc

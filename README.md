@@ -7,7 +7,7 @@
 [![ESP32](https://img.shields.io/badge/ESP32-PlatformIO%20%2B%20Arduino-blue?logo=espressif&logoColor=white)](firmware/esp32-irrigacao)
 [![MQTT](https://img.shields.io/badge/MQTT-TLS%208883%20%C2%B7%20QoS%201-purple?logo=eclipsemosquitto&logoColor=white)](docs/topicos-mqtt.md)
 [![Grafana](https://img.shields.io/badge/Grafana-dashboard%20%2B%20alertas-orange?logo=grafana&logoColor=white)](server/grafana)
-[![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-34%20passando-brightgreen)](docs/testes.md)
+[![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-40%20passando-brightgreen)](docs/testes.md)
 [![Status](https://img.shields.io/badge/status-valida%C3%A7%C3%A3o%20em%20bancada-yellow)](docs/cronograma.md)
 
 Projeto da disciplina de Internet das Coisas · Engenharia de Computação · UTFPR Pato Branco
@@ -32,7 +32,8 @@ flowchart LR
         direction LR
         M["Mosquitto<br/>8883 TLS · ACL"] --> T["Telegraf"] --> I["InfluxDB"] --> G["Grafana<br/>dashboard + alertas ntfy"]
     end
-    E -- "MQTT · QoS 1 · TLS<br/>só publica" --> M
+    E -- "MQTT · QoS 1 · TLS<br/>telemetria e eventos" --> M
+    M -. "comando/config<br/>só parâmetros" .-> E
     style E fill:#e8f0fe,stroke:#1f6feb,stroke-width:2px
     style G fill:#fff4e5,stroke:#f49d1a
 ```
@@ -64,7 +65,7 @@ flowchart LR
 
 | Pronto | Em andamento |
 |---|---|
-| Lógica de controle coberta por 34 testes unitários; firmware compila para 1 e 4 canais | Validação em bancada com sensores, bombas, boia e RTC reais, iniciada em 11/11 pelo módulo relé HW-316A (ativo em nível baixo) |
+| Lógica de controle coberta por 40 testes unitários; firmware compila para 1 e 4 canais | Validação em bancada com sensores, bombas, boia e RTC reais, iniciada em 11/11 pelo módulo relé HW-316A (ativo em nível baixo) |
 | Pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados; alertas por ntfy | Calibração, montagem nos vasos e teste de 72 h |
 | ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | Relatório e apresentação final |
 | Cabeça modular do vaso modelada e com STL prontos | Impressão e ajuste de medidas |
@@ -143,11 +144,13 @@ Camadas de segurança: um temporizador de hardware desliga o GPIO exatamente ao 
 
 ### 6. Qual é o papel do MQTT?
 
-Levar telemetria e eventos do ESP32 para a VPS. O ESP32 é **apenas publicador** (QoS 1, só remove uma mensagem da fila local após o PUBACK do broker). Ele não assina tópicos de comando: o Grafana e a nuvem **não controlam as bombas**. O tópico `estado` usa mensagem retida e *Last Will* para indicar quando o dispositivo cai.
+Levar telemetria e eventos do ESP32 para a VPS (QoS 1; uma mensagem só sai da fila local após o PUBACK do broker). O tópico `estado` usa mensagem retida e *Last Will* para indicar quando o dispositivo cai.
+
+No sentido contrário existe **um único tópico**, `comando/config`, para ajustar parâmetros de fora de casa: limites de umidade, tempos e habilitação de cada vaso, com a mesma validação da página local. Ele não aciona bomba, não altera calibração nem rede, e pode ser removido na compilação (`MC_COMANDO_REMOTO=0`). O Grafana e a nuvem continuam **sem controlar as bombas**: a decisão de regar é local. Detalhes em [docs/topicos-mqtt.md](docs/topicos-mqtt.md#comando-remoto-comandoconfig-e-comandoresposta).
 
 ### 7. Onde fica o broker?
 
-Na VPS da Hetzner, no contêiner Mosquitto, porta **8883 com TLS** (certificado Let's Encrypt emitido pelo Caddy). Cada cliente tem usuário e senha próprios e a ACL limita o ESP32 a *escrever* em `microclima/irrigacao/#` e o Telegraf a *ler*. A porta 1883 sem TLS só existe dentro da rede interna do Docker. A ACL foi validada em [evidencias/2026-10-22-validacao-acl-mosquitto.md](evidencias/2026-10-22-validacao-acl-mosquitto.md).
+Na VPS da Hetzner, no contêiner Mosquitto, porta **8883 com TLS** (certificado Let's Encrypt emitido pelo Caddy). Cada cliente tem usuário e senha próprios e a ACL limita o ESP32 a *escrever* em `microclima/irrigacao/#` e *ler* só `comando/config`, o Telegraf a *ler*, e o operador a *escrever* só em `comando/config`. A porta 1883 sem TLS só existe dentro da rede interna do Docker. A ACL foi validada em [evidencias/2026-10-22-validacao-acl-mosquitto.md](evidencias/2026-10-22-validacao-acl-mosquitto.md).
 
 ### 8. O que acontece quando a internet cai?
 
@@ -185,6 +188,8 @@ Sem vazão calibrada, sem volume informado ou com menos de 2 dias completos de h
 ### 10. Como configurar cada vaso?
 
 Pela página local do ESP32 (`http://microclima.local` ou o IP mostrado no monitor serial). Qualquer pessoa na rede local abre a página e vê o estado sem senha; alterar algo pede o usuário `admin` e a senha da página. Para cada vaso: habilitar, limite de solo seco, limite de recuperação, tempo máximo da bomba, calibração do sensor e vazão. A página valida os valores antes de enviar, o firmware valida de novo e só grava na NVS se tudo estiver correto. Ver [docs/configuracao.md](docs/configuracao.md).
+
+De fora de casa, limites, tempos e habilitação podem ser ajustados por MQTT com `server/scripts/config-remota.sh`; calibração, vazão, volume de água e rede continuam exclusivos da página local. Ver [configuração remota](docs/configuracao.md#configuração-remota-mqtt).
 
 ### 11. Como calibrar os sensores e as bombas?
 
@@ -284,7 +289,7 @@ O código dos passos 1–13 já existe; o trabalho agora é validar cada um em b
 
 ## Fora do MVP
 
-Cortina automatizada (Ropener), painel solar e bateria, reposição automática de água, aplicativo mobile, microSD, controle pelo Grafana e Node-RED.
+Cortina automatizada (Ropener), painel solar e bateria, reposição automática de água, aplicativo mobile, microSD, controle pelo Grafana e Node-RED, acionamento remoto de bomba.
 
 ## Avisos
 

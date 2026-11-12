@@ -2,7 +2,7 @@
 
 Lista exata do que falta para o MVP, levantada em 29/10/2026. O que já está pronto ficou de fora de propósito; o estado geral está em [cronograma.md](cronograma.md#onde-o-projeto-está-2910). Cada item aponta o documento que descreve como fazê-lo e a semana do cronograma em que entra.
 
-**Nesta página:** [Caminho crítico](#caminho-crítico) · [Hardware e bancada](#1-hardware-e-bancada) · [Testes e evidências](#2-testes-e-evidências) · [Documentação, relatório e apresentação](#3-documentação-relatório-e-apresentação) · [Servidor e firmware](#4-servidor-e-firmware-opcionais) · [Como manter esta lista](#como-manter-esta-lista)
+**Nesta página:** [Caminho crítico](#caminho-crítico) · [Hardware e bancada](#1-hardware-e-bancada) · [Testes e evidências](#2-testes-e-evidências) · [Documentação, relatório e apresentação](#3-documentação-relatório-e-apresentação) · [Servidor e firmware](#4-servidor-e-firmware-opcionais) · [Configuração remota](#5-configuração-remota-por-mqtt-fora-do-mvp) · [Como manter esta lista](#como-manter-esta-lista)
 
 ## Caminho crítico
 
@@ -80,6 +80,18 @@ Não bloqueiam o MVP; estão listados como limitações em [instalacao-vps.md](i
 - **Cópia dos backups para fora do servidor** de tempos em tempos.
 - **Senhas padrão** `MC_AP_SENHA` e `MC_ADMIN_SENHA_PADRAO` trocadas no `platformio.ini` antes da gravação de uso real.
 - **Alerta de dispositivo offline** fica disparado no ntfy enquanto o ESP32 não estiver conectado de forma contínua. É esperado; silenciar até a S3 se incomodar.
+
+## 5. Configuração remota por MQTT (fora do MVP)
+
+Adicionada em 12/11. O código compila para os dois ambientes, as guardas têm testes unitários e a ACL e o script foram testados em um broker local ([evidência](../evidencias/2026-11-12-config-remota-acl-e-script.md)). **Ainda não rodou no ESP32 nem no servidor.**
+
+| # | Item | Depende de |
+|---|---|---|
+| R1 | Gravar o firmware com `MC_COMANDO_REMOTO=1` e conferir no monitor serial a linha `[comando] configuracao remota ativa` | ESP32 |
+| R2 | No servidor: preencher `MQTT_OPERADOR_SENHA` no `.env`, enviar a ACL nova (`deploy.sh`), rodar `criar-usuarios-mqtt.sh` e recarregar o Mosquitto | acesso ao servidor |
+| R3 | Teste de ponta a ponta: `config-remota.sh vaso 1 limite_seco=30`, conferir a resposta, o tópico `config` e o evento `config_alterada_remota` no Grafana | R1 e R2 |
+| R4 | Testes negativos no ESP32 real: campo `cal_seco_mv`, valor fora da faixa, JSON inválido, mensagem retida, dois comandos em menos de 5 s | R3 |
+| R5 | Conferir que a rega e a fila offline não mudam de comportamento com a assinatura ativa (repetir T7 e T10) | S3 |
 
 ## Como manter esta lista
 

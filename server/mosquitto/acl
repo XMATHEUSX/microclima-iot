@@ -1,10 +1,22 @@
 # ACL do Mosquitto — princípio do menor privilégio.
 # Os nomes de usuário precisam ser iguais aos criados por scripts/criar-usuarios-mqtt.sh.
 
-# Dispositivo de irrigação: só publica no próprio prefixo.
-# Não assina nada: o ESP32 não recebe comandos pela nuvem (a decisão de regar é local).
+# Dispositivo de irrigação: publica no próprio prefixo e assina UM tópico, o de
+# configuração remota. Não há tópico que acione bomba: a decisão de regar é
+# local. Com o firmware compilado com MC_COMANDO_REMOTO=0 ele não assina nada,
+# e a linha "read" abaixo pode ser removida.
 user esp32-irrigacao-01
 topic write microclima/irrigacao/#
+topic read microclima/irrigacao/comando/config
+
+# Operador: quem configura de fora de casa (scripts/config-remota.sh).
+# Só escreve no tópico de comando; lê a resposta, a configuração atual e o
+# estado do dispositivo. Não lê telemetria nem escreve em nenhum outro tópico.
+user operador
+topic write microclima/irrigacao/comando/config
+topic read microclima/irrigacao/comando/resposta
+topic read microclima/irrigacao/config
+topic read microclima/irrigacao/estado
 
 # Telegraf: só lê.
 user telegraf

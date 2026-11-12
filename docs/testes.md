@@ -29,7 +29,7 @@ cd firmware/esp32-irrigacao
 pio test -e native
 ```
 
-24 casos em `test/test_logica/test_main.cpp`:
+40 casos em `test/test_logica/test_main.cpp`:
 
 | Área | Casos |
 |---|---|
@@ -38,6 +38,8 @@ pio test -e native
 | Rega | acionamento somente do vaso seco, teto de tempo por vaso, uma bomba por vez, bloqueio e interrupção pela boia, histerese, falha após N pulsos, sensor inválido, vaso desabilitado, estouro do `millis()` |
 | Autonomia | sem volume, histórico curto, estimativa, vazão não calibrada, boia baixa, reposição, lacuna de dias |
 | Configuração | validação de parâmetros |
+| Ambiente | conversão e CRC do SHT31, conversão do BH1750, sensores ausentes |
+| Comando remoto | lista de campos permitidos, recusa de campos só-locais, formato do `cmd_id`, guarda antes/depois de vaso e de parâmetros gerais, tetos da validação local |
 
 ## 2. Integração da nuvem (sem ESP32)
 
@@ -53,6 +55,7 @@ Verificar no Grafana (ou via `influx query`):
 - [ ] evento `bomba_acionada` enviado 2× aparece **1×** (deduplicação)
 - [ ] todos os painéis do dashboard retornam dados
 - [ ] publicação com usuário `telegraf` é descartada pela ACL; conexão anônima é recusada — **feito**: [evidência de 22/10](../evidencias/2026-10-22-validacao-acl-mosquitto.md)
+- [ ] ACL do comando remoto: `operador` só escreve em `comando/config` e só lê `comando/resposta`, `config` e `estado`; o dispositivo só lê `comando/config` — **feito em broker local**: [evidência de 12/11](../evidencias/2026-11-12-config-remota-acl-e-script.md). Falta repetir no servidor e com o ESP32 real
 
 ## 3. Bancada e campo
 

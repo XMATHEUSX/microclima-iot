@@ -13,6 +13,13 @@
 #define MC_FIRMWARE_VERSAO "dev"
 #endif
 
+// Configuração remota por MQTT (tópico comando/config). 0 = o firmware não
+// assina nenhum tópico e nada na nuvem altera parâmetros. Ligado por
+// -DMC_COMANDO_REMOTO=1 no platformio.ini. Ver docs/topicos-mqtt.md.
+#ifndef MC_COMANDO_REMOTO
+#define MC_COMANDO_REMOTO 0
+#endif
+
 namespace mc {
 
 constexpr uint8_t MAX_VASOS = 4;
@@ -79,6 +86,11 @@ constexpr uint32_t PERIODO_LEITURA_AMBIENTE_MS = 10000;
 // Fila offline (LittleFS)
 constexpr uint32_t FILA_TAM_ARQUIVO = 16 * 1024;         // rotação a cada 16 KiB
 constexpr uint32_t FILA_TAM_MAXIMO = 900 * 1024;         // acima disso descarta o arquivo mais antigo
+
+// Comando remoto (MQTT): tamanho máximo do JSON aceito e intervalo mínimo
+// entre dois comandos aplicados (protege a NVS de gravações em rajada).
+constexpr uint16_t COMANDO_TAM_MAX = 900;
+constexpr uint32_t COMANDO_INTERVALO_MIN_MS = 5000;
 
 // Autonomia
 constexpr uint8_t AUTONOMIA_DIAS_HISTORICO = 7;          // média móvel dos últimos 7 dias completos

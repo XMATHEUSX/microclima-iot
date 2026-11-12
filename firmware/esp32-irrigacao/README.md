@@ -35,6 +35,10 @@ Antes de gravar para uso real, troque `MC_AP_SENHA` e `MC_ADMIN_SENHA_PADRAO` no
 >
 > A velocidade de gravação está em 115200: 921600 falhou na verificação do flash com o conversor CH343 da placa usada.
 
+## Configuração remota
+
+O `platformio.ini` compila com `-DMC_COMANDO_REMOTO=1`: o ESP32 assina o tópico `microclima/irrigacao/comando/config` e aceita alterações de limites, tempos e habilitação dos vasos, validadas como na página local. Não há comando que acione bomba. Troque o valor para `0` e o firmware volta a ser apenas publicador. Uso e regras: [docs/configuracao.md](../../docs/configuracao.md#configuração-remota-mqtt).
+
 ## Testar sem hardware
 
 ```bash
@@ -54,6 +58,8 @@ src/autonomy/           autonomy_calc.h (lógica pura)
 src/storage/            validacao.h (lógica pura) + nvs_config.cpp + fila_offline.cpp
 src/rtc/                relogio.cpp (DS3231 + NTP)
 src/mqtt/               cliente_mqtt.cpp (esp-mqtt) + telemetria.cpp (payloads, fila, publicação)
+                        + comando_remoto.cpp (configuração remota por MQTT)
+src/storage/campos_json.h   leitura de campos JSON, comum à página e ao comando remoto
 src/net/                wifi_mgr.cpp (estação + ponto de acesso, mDNS)
 src/web/                portal.cpp (API) + data/index.html (página)
 test/test_logica/       testes Unity

@@ -11,6 +11,7 @@
 #include "app_state.h"
 #include "mqtt/telemetria.h"
 #include "rtc/relogio.h"
+#include "storage/campos_json.h"
 #include "storage/nvs_config.h"
 #include "storage/validacao.h"
 
@@ -58,34 +59,6 @@ bool ler_corpo(JsonDocument& doc) {
     if (!s_srv.hasArg("plain")) { erro(400, "corpo JSON ausente"); return false; }
     const DeserializationError e = deserializeJson(doc, s_srv.arg("plain"));
     if (e) { erro(400, "JSON invalido"); return false; }
-    return true;
-}
-
-// Lê um campo numérico opcional. Campo presente com tipo errado => erro.
-template <typename T>
-bool campo_num(JsonVariantConst o, const char* chave, T& destino, JsonArray erros) {
-    JsonVariantConst v = o[chave];
-    if (v.isNull()) return true;
-    if (!v.is<float>() && !v.is<long>()) {
-        String m = String(chave) + " deve ser numerico";
-        erros.add(m);
-        return false;
-    }
-    const double d = v.as<double>();
-    if (std::isnan(d) || std::isinf(d)) { erros.add(String(chave) + " invalido"); return false; }
-    if (std::is_integral<T>::value && (d < 0 || d > (double)std::numeric_limits<T>::max())) {
-        erros.add(String(chave) + " fora da faixa");
-        return false;
-    }
-    destino = (T)d;
-    return true;
-}
-
-bool campo_bool(JsonVariantConst o, const char* chave, bool& destino, JsonArray erros) {
-    JsonVariantConst v = o[chave];
-    if (v.isNull()) return true;
-    if (!v.is<bool>()) { erros.add(String(chave) + " deve ser true/false"); return false; }
-    destino = v.as<bool>();
     return true;
 }
 

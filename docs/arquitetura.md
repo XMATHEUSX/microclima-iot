@@ -26,11 +26,11 @@ flowchart LR
         CA -. certificado .-> MQ
         GF --> NT["ntfy<br/>notificação no celular"]
     end
-    E -- "MQTT QoS 1 · TLS<br/>publica, nunca assina" --> MQ
+    E -- "MQTT QoS 1 · TLS<br/>publica; assina só comando/config" --> MQ
     style E fill:#e8f0fe,stroke:#1f6feb,stroke-width:2px
 ```
 
-Princípio central: **a decisão de regar é do ESP32.** A nuvem só observa. Isso mantém a irrigação funcionando sem internet e elimina o risco de um comando remoto indevido ligar uma bomba.
+Princípio central: **a decisão de regar é do ESP32.** A nuvem observa e, pelo tópico `comando/config`, pode ajustar parâmetros (limites, tempos, habilitação), mas não existe comando que ligue uma bomba. Isso mantém a irrigação funcionando sem internet e elimina o risco de um acionamento remoto indevido. O pior efeito de um comando remoto é mudar um limite dentro das faixas que a página local também aceita.
 
 ## Firmware: duas tarefas
 
@@ -83,10 +83,11 @@ Assim, uma conexão TLS lenta ou um DNS travado na tarefa de rede nunca atrasa o
 | `rtc/` | `relogio.cpp` | DS3231 → relógio do sistema; NTP → DS3231 |
 | `mqtt/` | `cliente_mqtt.cpp` | esp-mqtt, TLS, LWT, confirmação de PUBACK |
 | | `telemetria.cpp` | payloads JSON, fila, publicação |
+| | `comando_remoto.cpp` | configuração remota: recebe `comando/config`, valida, grava e responde (só com `MC_COMANDO_REMOTO=1`) |
 | `net/` | `wifi_mgr.cpp` | estação + ponto de acesso de contingência, mDNS |
 | `web/` | `portal.cpp` + `data/index.html` | API REST e página de configuração |
 
-Os arquivos marcados como **lógica pura** não usam Arduino e são testados no PC (`pio test -e native`). É essa separação que permite 34 testes unitários sem hardware.
+Os arquivos marcados como **lógica pura** não usam Arduino e são testados no PC (`pio test -e native`). É essa separação que permite 40 testes unitários sem hardware.
 
 ## Estados de cada vaso
 
@@ -140,6 +141,7 @@ flowchart LR
 | Decisão | Motivo | Alternativa descartada |
 |---|---|---|
 | Decisão de rega no ESP32 | funciona offline; nuvem não pode ligar bomba | regra no Node-RED/Grafana |
+| Comando remoto restrito a parâmetros, em um único tópico | ajuste de limites de fora de casa sem abrir caminho até as bombas; calibração e rede seguem locais | tópicos de acionamento (`bomba/ligar`) ou espelhar toda a API da página no MQTT |
 | esp-mqtt (ESP-IDF) em vez de PubSubClient | QoS 1 com PUBACK, TLS e reconexão em tarefa própria | PubSubClient só publica QoS 0 |
 | Fila *write-ahead* no LittleFS para toda telemetria | um único caminho para online/offline; nada é perdido entre publicar e confirmar | publicar direto e gravar só quando offline |
 | Deduplicação pelo timestamp original | InfluxDB sobrescreve ponto com mesma série + timestamp; sem estado extra no servidor | tabela de `msg_id` vistos |
