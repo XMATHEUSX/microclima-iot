@@ -23,6 +23,23 @@ contactPoints:
           url: "https://ntfy.sh/${MICROCLIMA_NTFY_TOPIC}?tpl=yes&title=Microclima%20%7B%7B.status%7D%7D&message=%7B%7B.title%7D%7D%0A%7B%7B.message%7D%7D&tags=potted_plant"
           httpMethod: POST
 
+  # Web Push pelo app do celular (https://APP_DOMINIO). O backend recebe o JSON
+  # padrão de webhook, confere o token e envia a notificação aos celulares
+  # inscritos. Ainda NÃO é o destino dos alertas: a política abaixo continua no
+  # ntfy até o push ser testado no celular. Para trocar, mude "receiver" para
+  # app-microclima e rode o deploy.
+  - orgId: 1
+    name: app-microclima
+    receivers:
+      - uid: microclima-app-push
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: "https://${APP_DOMINIO}/api/alertas"
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: "${ALERTA_WEBHOOK_TOKEN}"
+
 policies:
   - orgId: 1
     receiver: ntfy-microclima

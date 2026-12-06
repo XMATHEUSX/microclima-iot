@@ -1,13 +1,15 @@
 # ACL do Mosquitto — princípio do menor privilégio.
 # Os nomes de usuário precisam ser iguais aos criados por scripts/criar-usuarios-mqtt.sh.
 
-# Dispositivo de irrigação: publica no próprio prefixo e assina UM tópico, o de
-# configuração remota. Não há tópico que acione bomba: a decisão de regar é
-# local. Com o firmware compilado com MC_COMANDO_REMOTO=0 ele não assina nada,
-# e a linha "read" abaixo pode ser removida.
+# Dispositivo de irrigação: publica no próprio prefixo e assina DOIS tópicos:
+# o de configuração remota e o de pedido de rega manual. O pedido de rega só
+# leva o número do vaso; duração e travas (boia, sensor, umidade, intervalo)
+# são do firmware. Com o firmware compilado com MC_COMANDO_REMOTO=0 ele não
+# assina nada, e as linhas "read" abaixo podem ser removidas.
 user esp32-irrigacao-01
 topic write microclima/irrigacao/#
 topic read microclima/irrigacao/comando/config
+topic read microclima/irrigacao/comando/regar
 
 # Operador: quem configura de fora de casa (scripts/config-remota.sh).
 # Só escreve no tópico de comando; lê a resposta, a configuração atual e o
@@ -17,6 +19,15 @@ topic write microclima/irrigacao/comando/config
 topic read microclima/irrigacao/comando/resposta
 topic read microclima/irrigacao/config
 topic read microclima/irrigacao/estado
+
+# Backend do app do celular (container microclima-app). Lê tudo do prefixo,
+# para mostrar o estado e receber as respostas, e escreve só nos dois tópicos
+# de comando. É o único usuário que pode pedir rega. Conecta pela rede interna
+# do Docker (1883); a senha dele nunca chega ao navegador.
+user app-clima
+topic read microclima/irrigacao/#
+topic write microclima/irrigacao/comando/config
+topic write microclima/irrigacao/comando/regar
 
 # Telegraf: só lê.
 user telegraf

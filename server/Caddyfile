@@ -26,3 +26,20 @@ mqtt.ficalscan.online {
     # na porta 8883. Não há HTTP aqui.
     respond "Microclima MQTT: use mqtts://mqtt.ficalscan.online:8883" 200
 }
+
+clima.ficalscan.online {
+    # App do celular (PWA + API), publicado em 172.17.0.1:3010 (ver docker-compose.yml).
+    # Só funciona depois que o registro DNS "clima" existir (tipo A, somente DNS).
+    reverse_proxy 172.17.0.1:3010 {
+        # /api/stream é Server-Sent Events: cada mensagem precisa sair na hora.
+        flush_interval -1
+    }
+    # Sem compressão no fluxo de eventos, que seria segurado no buffer.
+    @comprimivel not path /api/stream
+    encode @comprimivel gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+}

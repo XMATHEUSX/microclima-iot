@@ -6,10 +6,11 @@ function obrigatoria(nome) {
   return v;
 }
 
-// APP_PLANTAS="1=Manjericão;2=Tomilho" -> {1: 'Manjericão', 2: 'Tomilho'}
+// APP_PLANTAS="1=Manjericão,2=Tomilho" -> {1: 'Manjericão', 2: 'Tomilho'}
+// Aceita vírgula ou ponto e vírgula entre os itens.
 export function lerPlantas(texto) {
   const plantas = {};
-  for (const item of String(texto ?? '').split(';')) {
+  for (const item of String(texto ?? '').split(/[;,]/)) {
     const i = item.indexOf('=');
     if (i <= 0) continue;
     const id = Number(item.slice(0, i).trim());

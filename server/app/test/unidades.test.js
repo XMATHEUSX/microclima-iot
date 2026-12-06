@@ -114,6 +114,7 @@ test('webhook do Grafana vira notificações curtas', () => {
 
 test('plantas e cmd_id', () => {
   assert.deepEqual(lerPlantas('1=Manjericão;2=Tomilho'), { 1: 'Manjericão', 2: 'Tomilho' });
+  assert.deepEqual(lerPlantas('1=Manjericão, 2=Hortelã pimenta'), { 1: 'Manjericão', 2: 'Hortelã pimenta' });
   assert.deepEqual(lerPlantas('9=Fora;x=y;=z;3='), {});
   assert.deepEqual(lerPlantas(undefined), {});
   for (let i = 0; i < 20; i++) assert.match(novoCmdId('app-rega'), /^[A-Za-z0-9_-]{1,40}$/);  // regra do firmware

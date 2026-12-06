@@ -11,6 +11,7 @@ flowchart TD
     A --> M["topicos-mqtt.md<br/>contrato de dados"]
     H --> C["configuracao.md → calibracao.md<br/>colocar em operação"]
     M --> V["instalacao-vps.md<br/>subir a nuvem"]
+    V --> AP["app-clima.md<br/>app do celular (opcional)"]
     C --> T["testes.md<br/>validar e registrar em evidencias/"]
     V --> T
     T --> O["funcionamento-offline.md<br/>o que acontece sem internet"]
@@ -29,6 +30,7 @@ flowchart TD
 | [funcionamento-offline.md](funcionamento-offline.md) | quem avalia a robustez | Fila write-ahead, reenvio sem duplicação, relógio, reconexão, falta de energia |
 | [testes.md](testes.md) | quem valida o MVP | Testes unitários, integração da nuvem, bancada T1–T12 e o teste de 72 h |
 | [instalacao-vps.md](instalacao-vps.md) | quem administra o servidor | DNS, Caddy compartilhado, certificados, firewall, cron, operação, limitações |
+| [app-clima.md](app-clima.md) | quem usa ou instala o app do celular | Arquitetura do PWA e do backend, telas, regar agora, segurança, API, instalação e notificações |
 | [cronograma.md](cronograma.md) | equipe e avaliadores | Semanas, marcos, riscos e o plano caso os componentes atrasem |
 | [pendencias.md](pendencias.md) | equipe | Lista exata do que falta: hardware, testes, documentação, servidor; cada item com dependência e semana |
 | [handoff.md](handoff.md) | referência | Especificação original: objetivo, escopo, critérios de sucesso |

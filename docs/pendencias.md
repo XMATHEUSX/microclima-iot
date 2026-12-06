@@ -2,7 +2,7 @@
 
 Lista exata do que falta para o MVP, levantada em 29/10/2026. O que já está pronto ficou de fora de propósito; o estado geral está em [cronograma.md](cronograma.md#onde-o-projeto-está-2910). Cada item aponta o documento que descreve como fazê-lo e a semana do cronograma em que entra.
 
-**Nesta página:** [Caminho crítico](#caminho-crítico) · [Hardware e bancada](#1-hardware-e-bancada) · [Testes e evidências](#2-testes-e-evidências) · [Documentação, relatório e apresentação](#3-documentação-relatório-e-apresentação) · [Servidor e firmware](#4-servidor-e-firmware-opcionais) · [Configuração remota](#5-configuração-remota-por-mqtt-fora-do-mvp) · [Como manter esta lista](#como-manter-esta-lista)
+**Nesta página:** [Caminho crítico](#caminho-crítico) · [Hardware e bancada](#1-hardware-e-bancada) · [Testes e evidências](#2-testes-e-evidências) · [Documentação, relatório e apresentação](#3-documentação-relatório-e-apresentação) · [Servidor e firmware](#4-servidor-e-firmware-opcionais) · [Configuração remota](#5-configuração-remota-por-mqtt-fora-do-mvp) · [App do celular](#6-app-do-celular-bônus-fora-do-mvp) · [Como manter esta lista](#como-manter-esta-lista)
 
 ## Caminho crítico
 
@@ -92,6 +92,22 @@ Adicionada em 12/11. O código compila para os dois ambientes, as guardas têm t
 | R3 | Teste de ponta a ponta: `config-remota.sh vaso 1 limite_seco=30`, conferir a resposta, o tópico `config` e o evento `config_alterada_remota` no Grafana | R1 e R2 |
 | R4 | Testes negativos no ESP32 real: campo `cal_seco_mv`, valor fora da faixa, JSON inválido, mensagem retida, dois comandos em menos de 5 s | R3 |
 | R5 | Conferir que a rega e a fila offline não mudam de comportamento com a assinatura ativa (repetir T7 e T10) | S3 |
+
+## 6. App do celular (bônus, fora do MVP)
+
+Adicionado em 06/12. O firmware (`comando/regar`), o backend e o PWA estão no repositório, com testes: 55 no firmware e 29 no backend. O app foi percorrido em uma bancada local com dispositivo simulado. **Nada foi aplicado no servidor nem gravado na placa.** Descrição completa em [app-clima.md](app-clima.md).
+
+| # | Item | Depende de |
+|---|---|---|
+| A1 | Criar o registro DNS `clima.ficalscan.online` (tipo A, somente DNS) | nada |
+| A2 | Deploy, `preparar-app.sh`, usuário e senha do app, usuário MQTT `app-clima` e ativar o perfil `app` ([passo a passo](app-clima.md#instalação-no-servidor)) | acesso ao servidor |
+| A3 | Colar o bloco `clima.*` no Caddy compartilhado e recarregar | A1 e A2 |
+| A4 | Gravar o firmware com `comando/regar` na placa | fim do teste contínuo |
+| A5 | No Android e no iPhone: abrir, entrar, instalar na tela inicial e ver os 2 vasos atualizando | A3 |
+| A6 | Mudar um limite pelo app e conferir na página local do ESP32 e no tópico `config` | A5 |
+| A7 | Regar agora: aceito com o vaso abaixo do limite de retorno; recusado com boia baixa, com o vaso úmido e na segunda tentativa antes de 10 minutos; evento `rega_manual` no Grafana | A4 e A5 |
+| A8 | Ativar as notificações, enviar o teste e, depois de chegar, trocar a política de alertas do ntfy para `app-microclima` | A5 |
+| A9 | Conferir nos logs do Grafana, depois do deploy, se o ponto de contato `app-microclima` foi provisionado sem erro | A2 |
 
 ## Como manter esta lista
 

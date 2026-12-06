@@ -9,6 +9,11 @@
 # outros projetos do servidor. O bloco a acrescentar no Caddyfile está em
 # ./Caddyfile.
 #
+# O app do celular (serviço "app", clima.<domínio>) segue o mesmo padrão, em
+# 172.17.0.1:3010. Ele só sobe com o perfil "app" ativo: acrescente
+# COMPOSE_PROFILES=app ao .env depois de preencher as variáveis APP_* (ver
+# scripts/preparar-app.sh e ../docs/app-clima.md).
+#
 # Porta pública: 8883 (MQTT com TLS, somente com usuário/senha).
 # InfluxDB fica restrito a 127.0.0.1 (acesso administrativo por túnel SSH).
 #
@@ -120,6 +125,9 @@ services:
       INFLUX_ORG: ${INFLUX_ORG:-microclima}
       INFLUX_BUCKET: ${INFLUX_BUCKET:-microclima}
       MICROCLIMA_NTFY_TOPIC: ${MICROCLIMA_NTFY_TOPIC:-}
+      # Ponto de contato "app-microclima" (webhook para o Web Push do app).
+      APP_DOMINIO: ${APP_DOMINIO:-clima.ficalscan.online}
+      ALERTA_WEBHOOK_TOKEN: ${ALERTA_WEBHOOK_TOKEN:-}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
@@ -127,7 +135,51 @@ services:
     mem_limit: 512m
     logging: *default-logging
 
+  # App do celular: backend Node + PWA. Fala MQTT com o Mosquitto pela rede
+  # interna, lê o InfluxDB com um token só de leitura e nunca é publicado na
+  # internet diretamente: o Caddy compartilhado chega por 172.17.0.1:3010.
+  app:
+    profiles: ["app"]
+    build: ./app
+    image: microclima-app:local
+    container_name: microclima-app
+    restart: unless-stopped
+    depends_on:
+      mosquitto:
+        condition: service_started
+      influxdb:
+        condition: service_healthy
+    ports:
+      - "172.17.0.1:3010:8080"
+    environment:
+      APP_LOGIN_USUARIO: ${APP_LOGIN_USUARIO:-}
+      APP_LOGIN_HASH: ${APP_LOGIN_HASH:-}
+      APP_SESSAO_SEGREDO: ${APP_SESSAO_SEGREDO:-}
+      APP_MQTT_USUARIO: ${APP_MQTT_USUARIO:-app-clima}
+      APP_MQTT_SENHA: ${APP_MQTT_SENHA:-}
+      APP_PLANTAS: ${APP_PLANTAS:-}
+      APP_GRAFANA_URL: https://${GRAFANA_DOMINIO:-localhost}
+      INFLUX_ORG: ${INFLUX_ORG:-microclima}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:-microclima}
+      INFLUX_TOKEN_APP: ${INFLUX_TOKEN_APP:-}
+      VAPID_PUBLIC: ${VAPID_PUBLIC:-}
+      VAPID_PRIVATE: ${VAPID_PRIVATE:-}
+      VAPID_CONTATO: https://${APP_DOMINIO:-clima.ficalscan.online}
+      ALERTA_WEBHOOK_TOKEN: ${ALERTA_WEBHOOK_TOKEN:-}
+    volumes:
+      - app_dados:/dados            # só as inscrições de notificação
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    logging: *default-logging
+
 volumes:
+  app_dados:
   mosquitto_data:
   influxdb_data:
   influxdb_config:
