@@ -42,7 +42,7 @@
         "iconColor": "blue",
         "target": {
           "refId": "Anno",
-          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"eventos\" and (r.evento == \"bomba_acionada\" or r.evento == \"boia_baixa\") and r._field == \"msg_id\")\n  |> map(fn: (r) => ({r with _value: r.evento + (if exists r.vaso_id then \" · vaso \" + r.vaso_id else \"\")}))"
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"eventos\" and (r.evento == \"bomba_acionada\" or r.evento == \"rega_manual\" or r.evento == \"boia_baixa\") and r._field == \"msg_id\")\n  |> map(fn: (r) => ({r with _value: r.evento + (if exists r.vaso_id then \" · vaso \" + r.vaso_id else \"\")}))"
         }
       }
     ]
@@ -622,7 +622,7 @@
             "type": "influxdb",
             "uid": "influxdb-microclima"
           },
-          "query": "import \"timezone\"\noption location = timezone.location(name: \"America/Sao_Paulo\")\nfrom(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"eventos\" and r.evento == \"bomba_acionada\" and r._field == \"duracao_ms\")\n  |> group(columns: [\"vaso_id\"])\n  |> aggregateWindow(every: 1d, fn: count, createEmpty: true, timeSrc: \"_start\")"
+          "query": "import \"timezone\"\noption location = timezone.location(name: \"America/Sao_Paulo\")\nfrom(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"eventos\" and (r.evento == \"bomba_acionada\" or r.evento == \"rega_manual\") and r._field == \"duracao_ms\")\n  |> group(columns: [\"vaso_id\"])\n  |> aggregateWindow(every: 1d, fn: count, createEmpty: true, timeSrc: \"_start\")"
         }
       ],
       "options": {
