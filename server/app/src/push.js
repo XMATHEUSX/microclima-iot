@@ -33,7 +33,7 @@ export function notificacoesDoGrafana(corpo) {
   });
 }
 
-export function criarPush({ webpush, publica, privada, contato, arquivo }) {
+export function criarPush({ webpush, publica, privada, contato, arquivo, avisar = () => {} }) {
   const ativo = !!(publica && privada);
   if (ativo) webpush.setVapidDetails(contato, publica, privada);
   let inscricoes = [];
@@ -80,6 +80,10 @@ export function criarPush({ webpush, publica, privada, contato, arquivo }) {
         enviadas++;
       } catch (e) {
         falhas++;
+        // Só o serviço e o código: o endereço completo identifica o aparelho.
+        let servico = '?';
+        try { servico = new URL(i.endpoint).host; } catch { /* fica '?' */ }
+        avisar({ servico, codigo: e?.statusCode ?? null, resposta: String(e?.body ?? e?.message ?? '').slice(0, 300) }, 'falha ao enviar notificação');
         if (e?.statusCode === 404 || e?.statusCode === 410) mortas.push(i.endpoint);  // inscrição cancelada no celular
       }
     }));

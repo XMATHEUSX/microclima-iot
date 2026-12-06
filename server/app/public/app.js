@@ -483,8 +483,11 @@ async function desenharBlocoPush(mensagem) {
   $('#push-ligar')?.addEventListener('click', ligarPush);
   $('#push-desligar')?.addEventListener('click', desligarPush);
   $('#push-testar')?.addEventListener('click', async () => {
+    // Reenvia a inscrição antes: se o servidor a perdeu, o teste a recupera.
+    const atual = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (atual) await api('/api/push/inscrever', atual.toJSON());
     const r = await api('/api/push/testar', {});
-    desenharBlocoPush(r.status === 200 && r.dados.enviadas ? { texto: 'Teste enviado. A notificação deve chegar em instantes.' } : { texto: 'O servidor não conseguiu enviar o teste.', erro: true });
+    desenharBlocoPush(r.status === 200 && r.dados.enviadas ? { texto: 'Teste enviado. A notificação deve chegar em instantes.' } : { texto: 'O serviço de notificações deste aparelho recusou o teste. Toque em Desligar e ative de novo.', erro: true });
   });
 }
 

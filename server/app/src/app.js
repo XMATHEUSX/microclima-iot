@@ -57,7 +57,8 @@ export async function criarApp({ config, ponte, influx, push, registrar = false 
     if (limiteLogin.bloqueado(ip)) return resposta.code(429).send({ erro: 'muitas tentativas: aguarde 10 minutos' });
     const { usuario, senha } = req.body ?? {};
     // As duas conferências sempre rodam, para o tempo de resposta não dizer qual falhou.
-    const usuarioOk = textoIgual(String(usuario ?? ''), config.login.usuario);
+    // O teclado do celular põe maiúscula e espaço por conta própria; a senha continua exata.
+    const usuarioOk = textoIgual(String(usuario ?? '').trim().toLowerCase(), config.login.usuario.trim().toLowerCase());
     const senhaOk = conferirSenha(String(senha ?? ''), config.login.hash);
     if (!usuarioOk || !senhaOk) {
       limiteLogin.registrarErro(ip);

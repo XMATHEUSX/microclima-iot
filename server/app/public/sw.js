@@ -2,7 +2,7 @@
 //
 // A API nunca passa pelo cache: dado de sensor velho mostrado como atual seria
 // pior do que uma tela dizendo que não há conexão.
-const CACHE = 'microclima-v1';
+const CACHE = 'microclima-v2';
 const CASCA = ['/', '/estilo.css', '/app.js', '/manifest.webmanifest', '/icones/icone.svg', '/icones/icone-192.png'];
 
 self.addEventListener('install', (e) => {

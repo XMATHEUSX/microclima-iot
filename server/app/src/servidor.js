@@ -20,11 +20,13 @@ ponte.ligar(mqtt.connect(config.mqtt.url, {
   connectTimeout: 10000,
 }));
 
-const push = criarPush({ webpush, ...config.push });
+let avisarPush = () => {};
+const push = criarPush({ webpush, ...config.push, avisar: (dados, msg) => avisarPush(dados, msg) });
 await push.carregar();
 
 const app = await criarApp({ config, ponte, influx: criarInflux(config.influx), push, registrar: true });
 await app.listen({ host: '0.0.0.0', port: config.porta });
+avisarPush = (dados, msg) => app.log.warn(dados, msg);
 if (!push.ativo) app.log.warn('VAPID_PUBLIC/VAPID_PRIVATE ausentes: notificações desligadas');
 if (!config.tokenAlertas) app.log.warn('ALERTA_WEBHOOK_TOKEN ausente: o webhook de alertas recusa tudo');
 
