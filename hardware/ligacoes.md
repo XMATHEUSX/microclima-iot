@@ -54,8 +54,8 @@ flowchart LR
 ```text
 ESP32 GPIO25 ──► IN1          OUT1 ──► (−) bomba 1 (+) ──┐
 ESP32 GPIO26 ──► IN2          OUT2 ──► (−) bomba 2 (+) ──┤
-ESP32 GPIO27 ──► IN3          OUT3 ──► (−) bomba 3 (+) ──┼── +5 V da fonte
-ESP32 GPIO13 ──► IN4          OUT4 ──► (−) bomba 4 (+) ──┘
+ESP32 GPIO18 ──► IN3          OUT3 ──► (−) bomba 3 (+) ──┼── +5 V da fonte
+ESP32 GPIO19 ──► IN4          OUT4 ──► (−) bomba 4 (+) ──┘
 ESP32 GND    ──► GND (−)      COM/+ ──► +5 V da fonte    (liga os diodos de proteção internos)
 ```
 
@@ -88,14 +88,14 @@ O módulo HW-316A possui 4 relés eletromecânicos de 5 V acionados por optoacop
 ### Esquema de ligação
 
 ```text
-3V3 do ESP32 ────────────────────────► VCC (lado lógico; jumper VCC–JD-VCC removido)
+ESP32 GPIO27 (fica em HIGH) ─────────► VCC (lado lógico; jumper VCC–JD-VCC removido; desde 06/12 sai do GPIO27 e não do 3V3: fita D27/D26/D25 e relé sem energia no boot)
 Fonte 5V (+) ─────┬──────────────────► JD-VCC (bobinas dos relés)
                   └──────► COM (1..4)  (contato comum de todos os relés)
 
 ESP32 GPIO25 ────────────────────────► IN1 (bomba vaso 1)
 ESP32 GPIO26 ────────────────────────► IN2 (bomba vaso 2)
-ESP32 GPIO27 ────────────────────────► IN3 (bomba vaso 3)
-ESP32 GPIO13 ────────────────────────► IN4 (bomba vaso 4)
+ESP32 GPIO18 ────────────────────────► IN3 (bomba vaso 3)
+ESP32 GPIO19 ────────────────────────► IN4 (bomba vaso 4)
 GND comum    ────────────────────────► GND do módulo relé
 
 Contatos dos relés (lado de potência):
@@ -178,10 +178,10 @@ Cabos curtos (≤ 1 m) e longe dos fios das bombas reduzem ruído. O firmware us
 ## Boia (à prova de falha)
 
 ```text
-GPIO4 ──── contato da boia ──── GND        (pull-up interno ativado)
+GPIO13 ──── contato da boia ──── GND       (pull-up interno ativado; GND e D13 são vizinhos: conector de 2 pinos)
 ```
 
-| Situação | Contato | GPIO4 lê | Firmware entende | Bombas |
+| Situação | Contato | GPIO13 lê | Firmware entende | Bombas |
 |---|---|---|---|---|
 | Água em nível normal | fechado | LOW | normal | liberadas |
 | Nível baixo | aberto | HIGH | baixo | bloqueadas |

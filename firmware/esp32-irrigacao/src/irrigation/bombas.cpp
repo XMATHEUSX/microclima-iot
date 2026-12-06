@@ -35,6 +35,9 @@ void iniciar() {
         pinMode(PINOS_BOMBA[i], OUTPUT);
         escrever(i, false);
     }
+    // Só depois de todos os IN em "desligado" o lado lógico do relé recebe energia.
+    pinMode(PINO_RELE_VCC, OUTPUT);
+    digitalWrite(PINO_RELE_VCC, HIGH);
     esp_timer_create_args_t args = {};
     args.callback = cb_timer;
     args.name = "bomba_off";

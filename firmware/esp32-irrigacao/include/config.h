@@ -37,7 +37,16 @@ constexpr uint8_t PINOS_SENSOR[MAX_VASOS] = {32, 33, 34, 35};
 // Bombas: saída digital para o GATE do MOSFET / entrada do módulo driver.
 // NUNCA ligar a bomba diretamente no GPIO.
 // Evitados: pinos de strapping (0, 2, 5, 12, 15), flash (6-11) e 1/3 (UART).
-constexpr uint8_t PINOS_BOMBA[MAX_VASOS] = {25, 26, 27, 13};
+// 25 e 26 ficam vizinhos do 27 (VCC do relé): os três fios saem juntos, em fita.
+// Vasos 3 e 4 (sem hardware hoje) ficam em 18 e 19, na outra fileira.
+constexpr uint8_t PINOS_BOMBA[MAX_VASOS] = {25, 26, 18, 19};
+
+// VCC do módulo relé (lado lógico) vem de um GPIO, e não do 3V3:
+// - o fio fica ao lado de IN2 e IN1 (fita de 3 fios D27/D26/D25);
+// - durante o boot o pino está desligado, então o relé não consegue
+//   estalar nem ligar bomba antes do firmware assumir.
+// Consumo: LED de força + optoacopladores, abaixo de 10 mA.
+constexpr uint8_t PINO_RELE_VCC = 27;
 // Nível lógico que liga a bomba.
 // Módulo relé HW-316A: aciona com o IN em 0 V (ativo em nível baixo),
 // confirmado em bancada em 2026-11-11 (IN1 no GND => clique + LED).
@@ -47,7 +56,9 @@ constexpr bool BOMBA_ATIVA_EM_ALTO = false;
 // Boia de nível baixo: contato entre o GPIO e o GND, pull-up interno.
 // Ligação à prova de falha: contato FECHADO = água normal (GPIO em LOW).
 // Fio rompido/desconectado lê HIGH => tratado como nível baixo => bombas bloqueadas.
-constexpr uint8_t PINO_BOIA = 4;
+// GPIO13 fica ao lado do GND da mesma fileira: o cabo da boia vira um
+// conector de 2 pinos encaixado direto no ESP32 (GND + D13).
+constexpr uint8_t PINO_BOIA = 13;
 constexpr bool BOIA_NORMAL_EM_BAIXO = true;
 
 // Barramento I2C (compartilhado: DS3231, SHT31, BH1750)

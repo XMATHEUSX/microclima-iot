@@ -11,7 +11,7 @@ flowchart LR
     subgraph casa["🏠 Casa"]
         direction TB
         S1["Sensor 1..4<br/>ADC1, mediana de 15"] --> E
-        BO["Boia<br/>GPIO4, filtro 2 s"] --> E
+        BO["Boia<br/>GPIO13, filtro 2 s"] --> E
         RTC["RTC DS3231<br/>I²C"] --- E
         AMB["SHT31 · BH1750<br/>I²C"] --- E
         E["<b>ESP32</b><br/>tarefa de controle (200 ms)<br/>tarefa de rede"]
