@@ -92,6 +92,15 @@ constexpr uint32_t FILA_TAM_MAXIMO = 900 * 1024;         // acima disso descarta
 constexpr uint16_t COMANDO_TAM_MAX = 900;
 constexpr uint32_t COMANDO_INTERVALO_MIN_MS = 5000;
 
+// Rega manual por comando remoto (tópico comando/regar): intervalo mínimo entre
+// duas regas manuais do MESMO vaso e prazo para a tarefa de controle responder.
+constexpr uint32_t REGA_MANUAL_INTERVALO_MS = 10UL * 60UL * 1000UL;
+constexpr uint32_t REGA_MANUAL_TIMEOUT_RESPOSTA_MS = 3000;
+// O controle só atende um pedido de rega com menos que isto de idade. É metade
+// do prazo acima de propósito: quem recebeu "sem resposta" nunca vê a bomba
+// ligar depois por causa daquele pedido.
+constexpr uint32_t REGA_MANUAL_VALIDADE_MS = REGA_MANUAL_TIMEOUT_RESPOSTA_MS / 2;
+
 // Autonomia
 constexpr uint8_t AUTONOMIA_DIAS_HISTORICO = 7;          // média móvel dos últimos 7 dias completos
 constexpr uint8_t AUTONOMIA_DIAS_MINIMOS = 2;            // abaixo disso: "dados insuficientes"

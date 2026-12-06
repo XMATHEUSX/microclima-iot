@@ -48,6 +48,7 @@ enum class TipoEvento : uint8_t {
     ConfigAlteradaRemota,  // parâmetros alterados por comando MQTT (comando/config)
     Inicializacao,
     MqttReconectado,
+    RegaManual,           // pulso único pedido por comando MQTT (comando/regar)
 };
 
 inline const char* nome_evento(TipoEvento t) {
@@ -69,6 +70,7 @@ inline const char* nome_evento(TipoEvento t) {
         case TipoEvento::ConfigAlteradaRemota: return "config_alterada_remota";
         case TipoEvento::Inicializacao: return "inicializacao";
         case TipoEvento::MqttReconectado: return "mqtt_reconectado";
+        case TipoEvento::RegaManual: return "rega_manual";
     }
     return "desconhecido";
 }

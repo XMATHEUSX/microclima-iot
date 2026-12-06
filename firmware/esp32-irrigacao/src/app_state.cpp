@@ -7,11 +7,13 @@ Estado g_estado;
 SemaphoreHandle_t g_mutex = nullptr;
 QueueHandle_t g_fila_eventos = nullptr;
 QueueHandle_t g_fila_comandos = nullptr;
+QueueHandle_t g_fila_resultados = nullptr;
 
 void iniciar_estado() {
     g_mutex = xSemaphoreCreateMutex();
     g_fila_eventos = xQueueCreate(48, sizeof(Evento));
     g_fila_comandos = xQueueCreate(4, sizeof(Comando));
+    g_fila_resultados = xQueueCreate(4, sizeof(ResultadoComando));
 }
 
 bool emitir_evento(Evento e) {

@@ -2,11 +2,11 @@
 
 Contrato de dados entre o ESP32 e a nuvem: tópicos, QoS, retenção, formato JSON de cada mensagem e o catálogo de eventos.
 
-**Nesta página:** [Tópicos](#tópicos) · [Campos comuns](#campos-comuns) · [umidade](#vasonumidade) · [reservatorio](#reservatorionivel) · [autonomia](#autonomia) · [ambiente](#ambiente) · [eventos](#eventos) · [estado](#estado-retido) · [config](#config-retido) · [Comando remoto](#comando-remoto-comandoconfig-e-comandoresposta) · [Observar ao vivo](#como-observar-ao-vivo)
+**Nesta página:** [Tópicos](#tópicos) · [Campos comuns](#campos-comuns) · [umidade](#vasonumidade) · [reservatorio](#reservatorionivel) · [autonomia](#autonomia) · [ambiente](#ambiente) · [eventos](#eventos) · [estado](#estado-retido) · [config](#config-retido) · [Comando remoto](#comando-remoto-comandoconfig-e-comandoresposta) · [Rega manual](#rega-manual-comandoregar) · [Observar ao vivo](#como-observar-ao-vivo)
 
 ## Tópicos
 
-Prefixo: `microclima/irrigacao`. O ESP32 publica telemetria e eventos e assina **um único tópico**, `comando/config`, por onde chegam alterações de parâmetros ([comando remoto](#comando-remoto-comandoconfig-e-comandoresposta)). Não existe tópico que acione bomba. Com o firmware compilado com `MC_COMANDO_REMOTO=0`, ele não assina nada.
+Prefixo: `microclima/irrigacao`. O ESP32 publica telemetria e eventos e assina **dois tópicos**: `comando/config`, por onde chegam alterações de parâmetros ([comando remoto](#comando-remoto-comandoconfig-e-comandoresposta)), e `comando/regar`, que pede um pulso de rega em um vaso ([rega manual](#rega-manual-comandoregar)). O pedido de rega não liga a bomba por conta própria: ele só leva o número do vaso, e o firmware decide se aceita, pelas mesmas proteções da rega automática e mais algumas. Não existe tópico que ligue uma bomba por um tempo escolhido de fora, nem que a mantenha ligada. Com o firmware compilado com `MC_COMANDO_REMOTO=0`, ele não assina nada.
 
 ```mermaid
 flowchart LR
@@ -20,7 +20,7 @@ flowchart LR
     P --> EV["eventos"]
     P --> ES["estado 📌 retido · LWT"]
     P --> CF["config 📌 retido"]
-    OP(["operador"]) -- "comando/config" --> P
+    OP(["operador / app"]) -- "comando/config<br/>comando/regar" --> P
     P --> RS["comando/resposta"]
     V1 & V2 & V3 & V4 & R & A & AM & EV --> F["passam pela fila offline<br/>→ InfluxDB"]
     ES & CF --> D["publicação direta<br/>estado → InfluxDB · config só consulta"]
@@ -39,7 +39,8 @@ flowchart LR
 | `eventos` | 1 | não | sim | a cada evento |
 | `estado` | 1 | **sim** | não | a cada `intervalo_telemetria_s` com MQTT conectado; LWT na queda |
 | `config` | 1 | **sim** | não | na conexão e a cada alteração |
-| `comando/config` | 1 | **não** | não | publicado pelo operador; é o único tópico que o ESP32 assina |
+| `comando/config` | 1 | **não** | não | publicado pelo operador ou pelo app; assinado pelo ESP32 |
+| `comando/regar` | 1 | **não** | não | publicado pelo app; assinado pelo ESP32 |
 | `comando/resposta` | 1 | não | não | uma resposta por comando recebido |
 
 ## Campos comuns
@@ -150,6 +151,7 @@ Se o SHT31 estiver ausente ou falhar (sem ACK ou CRC errado), `temperatura` e `u
 | `sensor_falha` / `sensor_recuperado` | sim | `umidade` | leitura fora da faixa elétrica válida |
 | `boia_baixa` / `boia_normal` | — | — | mudança confirmada da boia |
 | `teste_bomba` | sim | `duracao_ms`, `vazao_ml_s`, `consumo_estimado_ml` | acionamento manual (calibração) |
+| `rega_manual` | sim | `duracao_ms`, `vazao_ml_s`, `consumo_estimado_ml`, `umidade` (no início) | pulso único pedido por `comando/regar`; entra na conta da autonomia |
 | `volume_informado` / `reposicao_agua` | — | `volume_ml` | informado pela página |
 | `config_alterada` | — | — | parâmetros gravados na NVS pela página local |
 | `config_alterada_remota` | — | — | parâmetros gravados na NVS por comando MQTT (`comando/config`) |
@@ -165,7 +167,7 @@ Se o SHT31 estiver ausente ou falhar (sem ACK ou CRC errado), `temperatura` e `u
   "device_id": "esp32-irrigacao-01", "timestamp": "...", "online": true, "firmware": "0.1.0",
   "boot": 12, "uptime_s": 3600, "rssi": -61, "ip": "192.168.0.50",
   "fila_bytes": 0, "fila_descartes": 0, "rtc_presente": true, "ntp_sincronizado": true,
-  "boia": "normal", "bomba_ativa": 0, "num_vasos": 4, "comando_remoto": true, "heap_livre": 181000
+  "boia": "normal", "bomba_ativa": 0, "num_vasos": 4, "comando_remoto": true, "rega_manual": true, "heap_livre": 181000
 }
 ```
 
@@ -239,7 +241,7 @@ Resposta:
 
 | O que **não** existe neste canal | Motivo |
 |---|---|
-| Ligar, desligar ou testar bomba | a decisão de regar é local; não há comando de acionamento |
+| Ligar, desligar ou testar bomba | `comando/config` só muda parâmetros; o pedido de rega tem tópico e regras próprios ([rega manual](#rega-manual-comandoregar)) |
 | `cal_seco_mv`, `cal_molhado_mv`, `vazao_ml_s`, `reserva_ml` | dependem de medição feita ao lado do equipamento |
 | Volume do reservatório e reposição de água | só quem encheu o reservatório sabe o valor |
 | Wi-Fi, broker, usuário e senhas | um erro deixaria o dispositivo inalcançável |
@@ -263,6 +265,78 @@ export MQTT_DOMINIO=mqtt.ficalscan.online MQTT_OPERADOR_SENHA='...'
 ./scripts/config-remota.sh vaso 2 limite_seco=30 limite_retorno=50
 ./scripts/config-remota.sh global pulso_ms=2500
 ```
+
+## Rega manual (`comando/regar`)
+
+Pede **um pulso** de rega em um vaso, de fora de casa. É o único caminho pela rede até uma bomba, e por isso o pedido carrega o mínimo possível e quem decide é o firmware.
+
+```json
+{"cmd_id": "rega-1796830000-4", "vaso_id": 1}
+```
+
+Só existem três campos: `cmd_id`, `vaso_id` e, opcionalmente, `device_id`. Qualquer outro, inclusive `duracao_ms`, recusa o pedido. A duração é sempre a de um pulso normal, `min(pulso_ms, tempo_maximo_bomba_ms do vaso, 30 s)`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as App (backend)
+    participant B as Mosquitto
+    participant R as ESP32 · tarefa de rede
+    participant C as ESP32 · tarefa de controle
+    A->>B: PUBLISH comando/regar {cmd_id, vaso_id}
+    B->>R: entrega (só com o ESP32 conectado)
+    R->>R: JSON, cmd_id, campos e vaso_id válidos?
+    R->>C: fila de comandos: rega manual do vaso N
+    C->>C: confere boia, sensor, umidade, bomba e intervalo AGORA
+    alt todas as travas liberam
+        C->>C: liga a bomba por um pulso (timer de hardware desliga)
+        C->>R: aceito, duração
+        R->>B: comando/resposta {cmd_id, ok: true, motivo: "ok", duracao_ms}
+        C->>B: eventos: rega_manual (ao fim do pulso)
+    else alguma trava recusa
+        C->>R: motivo
+        R->>B: comando/resposta {cmd_id, ok: false, motivo, erros}
+    end
+```
+
+Resposta, no mesmo tópico `comando/resposta` da configuração remota:
+
+```json
+{"device_id": "esp32-irrigacao-01", "cmd_id": "rega-1796830000-4", "ok": false, "comando": "regar",
+ "vaso_id": 1, "motivo": "umidade_suficiente", "umidade": 71.4,
+ "erros": ["umidade ja esta no limite de retorno ou acima"], "timestamp": "2026-12-06T18:00:00.000Z"}
+```
+
+O campo `motivo` é um código fixo, para programas; `erros` traz a frase para pessoas. `ok: true` significa que a bomba **ligou**; o evento `rega_manual` sai quando o pulso termina.
+
+| `motivo` | Recusa quando |
+|---|---|
+| `mensagem_retida` | a mensagem chegou com a marca de retida (seria repetida a cada reconexão) |
+| `mensagem_grande` | o pedido passa de 900 bytes |
+| `json_invalido`, `cmd_id_invalido`, `device_id_invalido` | o pedido não tem o formato esperado |
+| `campo_nao_permitido` | há qualquer campo além de `cmd_id`, `device_id` e `vaso_id` |
+| `vaso_invalido` | `vaso_id` fora de 1 a `num_vasos` |
+| `boia_baixa` | o reservatório está em nível baixo |
+| `vaso_desabilitado` | o vaso está desabilitado |
+| `sensor_invalido` | o sensor do vaso não tem leitura válida |
+| `vaso_em_falha` | o vaso está na pausa após rega sem resposta |
+| `vaso_em_ciclo` | o vaso está pendente, regando ou estabilizando |
+| `bomba_ocupada` | outra bomba está ligada, por rega automática ou teste |
+| `umidade_suficiente` | a umidade já está no `limite_retorno` do vaso ou acima |
+| `intervalo_minimo` | houve rega manual desse vaso há menos de 10 minutos |
+| `comando_em_andamento`, `fila_cheia`, `sem_resposta` | o firmware ainda tratava outro pedido ou não respondeu em 3 s |
+
+Regras do firmware ([`rega_manual.h`](../firmware/esp32-irrigacao/src/irrigation/rega_manual.h), [`controle.cpp`](../firmware/esp32-irrigacao/src/irrigation/controle.cpp) e [`comando_remoto.cpp`](../firmware/esp32-irrigacao/src/mqtt/comando_remoto.cpp)):
+
+- **Quem decide é a tarefa de controle**, no instante em que a bomba ligaria, com a boia e a leitura daquele momento. A tarefa de rede só confere o formato e repassa pela mesma fila do teste de bomba.
+- **As travas são uma função pura**, `avaliar_rega_manual`, com um teste unitário para cada motivo de recusa (`pio test -e native`).
+- **A duração nunca vem de fora.** Não há campo para ela, e um campo a mais recusa o pedido.
+- **Durante o pulso valem as proteções de sempre:** uma bomba por vez, corte imediato se a boia baixar e desligamento do GPIO por temporizador de hardware.
+- **O intervalo de 10 minutos é por vaso** e conta a partir de uma rega manual aceita. Ele fica na memória: um reinício do ESP32 zera a contagem.
+- **O pedido não fica guardado.** Enviado com o ESP32 offline, ele se perde; não há rega atrasada.
+- **A rega automática não muda.** Depois do pulso manual, o vaso segue as regras normais de limite seco e de retorno.
+
+Na ACL, o usuário `app-clima` (backend do app) é quem escreve em `comando/regar`. O `operador` não tem essa permissão.
 
 ## Como observar ao vivo
 

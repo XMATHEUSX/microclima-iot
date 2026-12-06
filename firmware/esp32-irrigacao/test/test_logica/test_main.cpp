@@ -1,11 +1,13 @@
 // Testes da lógica pura (rodam no PC): pio test -e native
 #include <unity.h>
 #include <cmath>
+#include <cstring>
 #include "sensors/soil_calc.h"
 #include "sensors/ambiente_calc.h"
 #include "irrigation/irrigation_logic.h"
 #include "autonomy/autonomy_calc.h"
 #include "storage/validacao.h"
+#include "irrigation/rega_manual.h"
 
 using namespace mc;
 
@@ -456,6 +458,158 @@ void test_remoto_respeita_tetos_da_validacao_local() {
     TEST_ASSERT_FALSE(validar_global(gg).ok());
 }
 
+// ---------------- rega manual (comando/regar) ----------------
+// Contexto em que a rega manual é aceita; cada teste estraga um item.
+static ContextoRegaManual rega_ok() {
+    ContextoRegaManual c;
+    c.vaso_idx = 0;
+    c.num_vasos = 4;
+    c.boia_baixa = false;
+    c.habilitado = true;
+    c.umidade = 40.0f;          // entre o limite seco (35) e o de retorno (55)
+    c.limite_retorno = 55.0f;
+    c.estado = EstadoVaso::Ocioso;
+    c.bomba_ocupada = false;
+    c.ja_regou_manual = false;
+    c.ms_desde_ultima = 0;
+    return c;
+}
+
+void test_rega_manual_aceita() {
+    TEST_ASSERT_TRUE(avaliar_rega_manual(rega_ok()) == MotivoRecusa::Nenhum);
+    // Abaixo do limite seco também vale (o ciclo automático ainda não começou).
+    ContextoRegaManual c = rega_ok();
+    c.umidade = 10.0f;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::Nenhum);
+}
+void test_rega_manual_padrao_recusa() {
+    // Contexto sem preencher (falha de programação) nunca liga bomba.
+    TEST_ASSERT_FALSE(avaliar_rega_manual(ContextoRegaManual{}) == MotivoRecusa::Nenhum);
+}
+void test_rega_manual_vaso_invalido() {
+    ContextoRegaManual c = rega_ok();
+    c.vaso_idx = 4;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::VasoInvalido);
+    c.vaso_idx = 1;
+    c.num_vasos = 1;  // firmware de um canal
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::VasoInvalido);
+    c.vaso_idx = 200;
+    c.num_vasos = 255;  // nunca indexa além de MAX_VASOS
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::VasoInvalido);
+}
+void test_rega_manual_boia_baixa() {
+    ContextoRegaManual c = rega_ok();
+    c.boia_baixa = true;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::BoiaBaixa);
+}
+void test_rega_manual_vaso_desabilitado() {
+    ContextoRegaManual c = rega_ok();
+    c.habilitado = false;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::VasoDesabilitado);
+    c = rega_ok();
+    c.estado = EstadoVaso::Desabilitado;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::VasoDesabilitado);
+}
+void test_rega_manual_sensor_invalido() {
+    ContextoRegaManual c = rega_ok();
+    c.umidade = NAN;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::SensorInvalido);
+}
+void test_rega_manual_vaso_em_falha() {
+    ContextoRegaManual c = rega_ok();
+    c.estado = EstadoVaso::Falha;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::VasoEmFalha);
+}
+void test_rega_manual_umidade_suficiente() {
+    ContextoRegaManual c = rega_ok();
+    c.umidade = 55.0f;  // exatamente no limite de retorno: já recusa
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::UmidadeSuficiente);
+    c.umidade = 80.0f;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::UmidadeSuficiente);
+    c.umidade = 54.9f;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::Nenhum);
+}
+void test_rega_manual_bomba_ocupada() {
+    ContextoRegaManual c = rega_ok();
+    c.bomba_ocupada = true;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::BombaOcupada);
+}
+void test_rega_manual_vaso_em_ciclo() {
+    const EstadoVaso em_ciclo[] = {EstadoVaso::Pendente, EstadoVaso::Regando, EstadoVaso::Estabilizando};
+    for (EstadoVaso e : em_ciclo) {
+        ContextoRegaManual c = rega_ok();
+        c.estado = e;
+        TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::VasoEmCiclo);
+        c.bomba_ocupada = true;  // o próprio vaso regando: o motivo é o ciclo dele
+        TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::VasoEmCiclo);
+    }
+}
+void test_rega_manual_intervalo_minimo() {
+    ContextoRegaManual c = rega_ok();
+    c.ja_regou_manual = true;
+    c.ms_desde_ultima = 0;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::IntervaloMinimo);
+    c.ms_desde_ultima = REGA_MANUAL_INTERVALO_MS - 1;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::IntervaloMinimo);
+    c.ms_desde_ultima = REGA_MANUAL_INTERVALO_MS;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::Nenhum);
+    // Sem rega manual anterior, o tempo decorrido não importa.
+    c = rega_ok();
+    c.ms_desde_ultima = 0;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::Nenhum);
+    TEST_ASSERT_EQUAL_UINT32(600000UL, REGA_MANUAL_INTERVALO_MS);  // 10 minutos
+    // Pedido velho expira no controle antes de a rede desistir de esperar.
+    TEST_ASSERT_TRUE(REGA_MANUAL_VALIDADE_MS < REGA_MANUAL_TIMEOUT_RESPOSTA_MS);
+}
+void test_rega_manual_boia_vence_os_outros_motivos() {
+    // Com tudo errado ao mesmo tempo, o motivo informado é a boia.
+    ContextoRegaManual c = rega_ok();
+    c.boia_baixa = true;
+    c.habilitado = false;
+    c.umidade = NAN;
+    c.bomba_ocupada = true;
+    c.ja_regou_manual = true;
+    TEST_ASSERT_TRUE(avaliar_rega_manual(c) == MotivoRecusa::BoiaBaixa);
+}
+void test_rega_manual_duracao_nunca_passa_dos_tetos() {
+    ConfigVaso v = cfg[0];
+    ConfigGlobal gg = g;
+    gg.pulso_ms = 3000;
+    v.tempo_maximo_bomba_ms = 5000;
+    TEST_ASSERT_EQUAL_UINT32(3000, duracao_rega_manual(v, gg));  // pulso normal
+    v.tempo_maximo_bomba_ms = 1200;
+    TEST_ASSERT_EQUAL_UINT32(1200, duracao_rega_manual(v, gg));  // teto do vaso
+    gg.pulso_ms = 999999;
+    v.tempo_maximo_bomba_ms = 999999;
+    TEST_ASSERT_EQUAL_UINT32(TEMPO_BOMBA_ABSOLUTO_MAX_MS, duracao_rega_manual(v, gg));  // teto absoluto
+}
+void test_rega_manual_campos_do_pedido() {
+    TEST_ASSERT_TRUE(campo_regar_permitido("cmd_id"));
+    TEST_ASSERT_TRUE(campo_regar_permitido("device_id"));
+    TEST_ASSERT_TRUE(campo_regar_permitido("vaso_id"));
+    // O tempo da bomba não pode vir no pedido, com nenhum nome.
+    TEST_ASSERT_FALSE(campo_regar_permitido("duracao_ms"));
+    TEST_ASSERT_FALSE(campo_regar_permitido("pulso_ms"));
+    TEST_ASSERT_FALSE(campo_regar_permitido("tempo_maximo_bomba_ms"));
+    TEST_ASSERT_FALSE(campo_regar_permitido("forcar"));
+    TEST_ASSERT_FALSE(campo_regar_permitido(""));
+    TEST_ASSERT_FALSE(campo_regar_permitido(nullptr));
+}
+void test_rega_manual_motivos_tem_codigo_e_texto() {
+    const MotivoRecusa todos[] = {MotivoRecusa::Nenhum, MotivoRecusa::VasoInvalido, MotivoRecusa::BoiaBaixa,
+                                  MotivoRecusa::VasoDesabilitado, MotivoRecusa::SensorInvalido,
+                                  MotivoRecusa::VasoEmFalha, MotivoRecusa::UmidadeSuficiente,
+                                  MotivoRecusa::BombaOcupada, MotivoRecusa::VasoEmCiclo,
+                                  MotivoRecusa::IntervaloMinimo, MotivoRecusa::SemResposta};
+    for (MotivoRecusa m : todos) {
+        TEST_ASSERT_NOT_EQUAL(0, strlen(codigo_motivo(m)));
+        TEST_ASSERT_NOT_EQUAL(0, strlen(texto_motivo(m)));
+        TEST_ASSERT_NOT_EQUAL(0, strcmp("desconhecido", codigo_motivo(m)));
+    }
+    TEST_ASSERT_EQUAL_STRING("boia_baixa", codigo_motivo(MotivoRecusa::BoiaBaixa));
+    TEST_ASSERT_EQUAL_STRING("rega_manual", nome_evento(TipoEvento::RegaManual));
+}
+
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_conversao_limites);
@@ -498,5 +652,20 @@ int main(int, char**) {
     RUN_TEST(test_remoto_guarda_vaso);
     RUN_TEST(test_remoto_guarda_global);
     RUN_TEST(test_remoto_respeita_tetos_da_validacao_local);
+    RUN_TEST(test_rega_manual_aceita);
+    RUN_TEST(test_rega_manual_padrao_recusa);
+    RUN_TEST(test_rega_manual_vaso_invalido);
+    RUN_TEST(test_rega_manual_boia_baixa);
+    RUN_TEST(test_rega_manual_vaso_desabilitado);
+    RUN_TEST(test_rega_manual_sensor_invalido);
+    RUN_TEST(test_rega_manual_vaso_em_falha);
+    RUN_TEST(test_rega_manual_umidade_suficiente);
+    RUN_TEST(test_rega_manual_bomba_ocupada);
+    RUN_TEST(test_rega_manual_vaso_em_ciclo);
+    RUN_TEST(test_rega_manual_intervalo_minimo);
+    RUN_TEST(test_rega_manual_boia_vence_os_outros_motivos);
+    RUN_TEST(test_rega_manual_duracao_nunca_passa_dos_tetos);
+    RUN_TEST(test_rega_manual_campos_do_pedido);
+    RUN_TEST(test_rega_manual_motivos_tem_codigo_e_texto);
     return UNITY_END();
 }

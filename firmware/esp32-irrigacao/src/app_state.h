@@ -8,7 +8,8 @@
 //
 // Toda leitura/escrita em g_estado deve ocorrer com a Trava (mutex) adquirida.
 // Eventos fluem do controle para a rede por uma fila FreeRTOS; comandos da
-// página (teste de bomba) fluem da rede para o controle por outra fila.
+// página (teste de bomba) e do MQTT (rega manual) fluem da rede para o
+// controle por outra fila; o resultado da rega manual volta por uma terceira.
 
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
@@ -18,6 +19,7 @@
 #include "tipos.h"
 #include "sensors/ambiente_calc.h"
 #include "irrigation/irrigation_logic.h"
+#include "irrigation/rega_manual.h"
 #include "autonomy/autonomy_calc.h"
 
 namespace mc {
@@ -59,15 +61,27 @@ struct Estado {
 };
 
 struct Comando {
-    enum class Tipo : uint8_t { TesteBomba } tipo = Tipo::TesteBomba;
+    enum class Tipo : uint8_t { TesteBomba, RegaManual } tipo = Tipo::TesteBomba;
     uint8_t vaso_idx = 0;
-    uint32_t duracao_ms = 0;
+    uint32_t duracao_ms = 0;  // só TesteBomba; a rega manual não aceita duração de fora
+    uint16_t seq = 0;         // só RegaManual: casa o pedido com o ResultadoComando
+    uint32_t criado_ms = 0;   // só RegaManual: millis() do pedido; pedido velho não liga bomba
+};
+
+// Resposta da tarefa de controle a um Comando::RegaManual: é ela, com o estado
+// real do instante, quem aceita ou recusa.
+struct ResultadoComando {
+    uint16_t seq = 0;
+    MotivoRecusa motivo = MotivoRecusa::SemResposta;
+    uint32_t duracao_ms = 0;  // pulso iniciado (0 se recusado)
+    float umidade = NAN;      // leitura usada na decisão
 };
 
 extern Estado g_estado;
 extern SemaphoreHandle_t g_mutex;
 extern QueueHandle_t g_fila_eventos;   // Evento: controle -> rede
 extern QueueHandle_t g_fila_comandos;  // Comando: rede -> controle
+extern QueueHandle_t g_fila_resultados;  // ResultadoComando: controle -> rede
 
 // RAII: adquire o mutex do estado compartilhado.
 class Trava {

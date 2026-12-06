@@ -206,6 +206,7 @@ void publicar_estado() {
     doc["bomba_ativa"] = copia.bomba_ativa >= 0 ? copia.bomba_ativa + 1 : 0;
     doc["num_vasos"] = NUM_VASOS;
     doc["comando_remoto"] = MC_COMANDO_REMOTO != 0;
+    doc["rega_manual"] = MC_COMANDO_REMOTO != 0;  // aceita comando/regar
     doc["heap_livre"] = ESP.getFreeHeap();
     char buf[512];
     serializeJson(doc, buf, sizeof buf);

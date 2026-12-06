@@ -29,13 +29,14 @@ cd firmware/esp32-irrigacao
 pio test -e native
 ```
 
-40 casos em `test/test_logica/test_main.cpp`:
+55 casos em `test/test_logica/test_main.cpp`:
 
 | Área | Casos |
 |---|---|
 | Sensor | conversão mV → %, detecção de sensor desconectado, mediana |
 | Boia | debounce |
 | Rega | acionamento somente do vaso seco, teto de tempo por vaso, uma bomba por vez, bloqueio e interrupção pela boia, histerese, falha após N pulsos, sensor inválido, vaso desabilitado, estouro do `millis()` |
+| Rega manual | cada motivo de recusa (boia, vaso desabilitado, sensor, falha, ciclo, bomba ocupada, umidade no limite de retorno, intervalo de 10 min), ordem dos motivos, duração limitada pelos tetos, campos aceitos no pedido |
 | Autonomia | sem volume, histórico curto, estimativa, vazão não calibrada, boia baixa, reposição, lacuna de dias |
 | Configuração | validação de parâmetros |
 | Ambiente | conversão e CRC do SHT31, conversão do BH1750, sensores ausentes |

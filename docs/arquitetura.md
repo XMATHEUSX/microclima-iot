@@ -26,11 +26,11 @@ flowchart LR
         CA -. certificado .-> MQ
         GF --> NT["ntfy<br/>notificação no celular"]
     end
-    E -- "MQTT QoS 1 · TLS<br/>publica; assina só comando/config" --> MQ
+    E -- "MQTT QoS 1 · TLS<br/>publica; assina comando/config e comando/regar" --> MQ
     style E fill:#e8f0fe,stroke:#1f6feb,stroke-width:2px
 ```
 
-Princípio central: **a decisão de regar é do ESP32.** A nuvem observa e, pelo tópico `comando/config`, pode ajustar parâmetros (limites, tempos, habilitação), mas não existe comando que ligue uma bomba. Isso mantém a irrigação funcionando sem internet e elimina o risco de um acionamento remoto indevido. O pior efeito de um comando remoto é mudar um limite dentro das faixas que a página local também aceita.
+Princípio central: **a decisão de regar é do ESP32.** A nuvem observa e, pelo tópico `comando/config`, pode ajustar parâmetros (limites, tempos, habilitação). Pelo tópico `comando/regar` ela pode **pedir** um pulso de rega em um vaso, e só isso: o pedido leva o número do vaso, nunca a duração, e a tarefa de controle aceita ou recusa com o estado daquele instante (boia, sensor, umidade abaixo do limite de retorno, bomba livre, 10 minutos desde a última rega manual do vaso). Isso mantém a irrigação funcionando sem internet. O pior efeito de um comando remoto é mudar um limite dentro das faixas que a página local também aceita, ou dar um pulso de rega em um vaso que ainda não chegou ao limite de retorno, no máximo uma vez a cada 10 minutos.
 
 ## Firmware: duas tarefas
 
@@ -43,7 +43,7 @@ flowchart LR
         RD["<b>Tarefa de rede</b><br/>Wi-Fi · NTP→RTC · MQTT · fila offline<br/>página web · NVS · SHT31/BH1750"]
     end
     CT -- "fila de eventos" --> RD
-    RD -- "fila de comandos<br/>(teste de bomba)" --> CT
+    RD -- "fila de comandos<br/>(teste de bomba, rega manual)" --> CT
     CT <-. "g_estado<br/>protegido por mutex" .-> RD
     WD["Task watchdog<br/>reinicia se o controle travar"] -.-> CT
     TM["esp_timer por pulso<br/>desliga o GPIO por hardware"] -.-> CT
@@ -60,7 +60,8 @@ Elas se comunicam por:
 
 - `g_estado` protegido por mutex (`Trava`): configuração, leituras, autonomia e conectividade;
 - fila FreeRTOS de **eventos** (controle → rede);
-- fila FreeRTOS de **comandos** (página → controle; hoje só o teste de bomba).
+- fila FreeRTOS de **comandos** (rede → controle): teste de bomba, vindo da página, e rega manual, vinda do MQTT;
+- fila FreeRTOS de **resultados** (controle → rede): a decisão de cada pedido de rega manual, para a resposta MQTT.
 
 Assim, uma conexão TLS lenta ou um DNS travado na tarefa de rede nunca atrasa o desligamento de uma bomba. Além disso, cada acionamento arma um `esp_timer` que desliga o GPIO por hardware no fim do pulso, e a tarefa de controle é vigiada pelo *task watchdog* (reinicia o ESP32 se travar; no boot a primeira instrução desliga todas as bombas).
 
@@ -83,11 +84,12 @@ Assim, uma conexão TLS lenta ou um DNS travado na tarefa de rede nunca atrasa o
 | `rtc/` | `relogio.cpp` | DS3231 → relógio do sistema; NTP → DS3231 |
 | `mqtt/` | `cliente_mqtt.cpp` | esp-mqtt, TLS, LWT, confirmação de PUBACK |
 | | `telemetria.cpp` | payloads JSON, fila, publicação |
-| | `comando_remoto.cpp` | configuração remota: recebe `comando/config`, valida, grava e responde (só com `MC_COMANDO_REMOTO=1`) |
+| | `comando_remoto.cpp` | comandos remotos: recebe `comando/config` (valida, grava e responde) e `comando/regar` (confere o formato, repassa ao controle e responde); só com `MC_COMANDO_REMOTO=1` |
+| `irrigation/` | `rega_manual.h` | travas da rega manual (`avaliar_rega_manual`), lógica pura testada no PC |
 | `net/` | `wifi_mgr.cpp` | estação + ponto de acesso de contingência, mDNS |
 | `web/` | `portal.cpp` + `data/index.html` | API REST e página de configuração |
 
-Os arquivos marcados como **lógica pura** não usam Arduino e são testados no PC (`pio test -e native`). É essa separação que permite 40 testes unitários sem hardware.
+Os arquivos marcados como **lógica pura** não usam Arduino e são testados no PC (`pio test -e native`). É essa separação que permite 55 testes unitários sem hardware.
 
 ## Estados de cada vaso
 
@@ -141,7 +143,8 @@ flowchart LR
 | Decisão | Motivo | Alternativa descartada |
 |---|---|---|
 | Decisão de rega no ESP32 | funciona offline; nuvem não pode ligar bomba | regra no Node-RED/Grafana |
-| Comando remoto restrito a parâmetros, em um único tópico | ajuste de limites de fora de casa sem abrir caminho até as bombas; calibração e rede seguem locais | tópicos de acionamento (`bomba/ligar`) ou espelhar toda a API da página no MQTT |
+| Comando remoto restrito a parâmetros (`comando/config`) | ajuste de limites de fora de casa; calibração e rede seguem locais | espelhar toda a API da página no MQTT |
+| Rega manual como pedido, e não como acionamento (`comando/regar`) | o pedido só diz o vaso; duração, boia, sensor, umidade e intervalo são decididos no ESP32, por uma função pura com testes | tópico `bomba/ligar` com duração no payload, ou travas no app, que valeriam só para quem usa o app |
 | esp-mqtt (ESP-IDF) em vez de PubSubClient | QoS 1 com PUBACK, TLS e reconexão em tarefa própria | PubSubClient só publica QoS 0 |
 | Fila *write-ahead* no LittleFS para toda telemetria | um único caminho para online/offline; nada é perdido entre publicar e confirmar | publicar direto e gravar só quando offline |
 | Deduplicação pelo timestamp original | InfluxDB sobrescreve ponto com mesma série + timestamp; sem estado extra no servidor | tabela de `msg_id` vistos |

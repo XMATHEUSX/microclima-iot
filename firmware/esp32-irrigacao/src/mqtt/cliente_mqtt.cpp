@@ -29,37 +29,45 @@ char s_senha[65];
 char s_lwt_topico[96];
 char s_lwt_payload[160];
 
-// Comando remoto: caixa de entrada de uma posição. O handler roda na tarefa do
-// esp-mqtt e só copia os bytes; JSON, validação e NVS ficam na tarefa de rede.
-char s_cmd_topico[96] = "";
-char s_cmd_buf[COMANDO_TAM_MAX + 1];
-volatile bool s_cmd_pendente = false;
+// Comandos remotos: uma caixa de entrada de uma posição por tópico. O handler
+// roda na tarefa do esp-mqtt e só copia os bytes; JSON, validação e NVS ficam
+// na tarefa de rede.
+struct Caixa {
+    char topico[96] = "";
+    char buf[COMANDO_TAM_MAX + 1];
+    volatile Recebido estado = Recebido::Nada;
+};
+Caixa s_caixa[MAX_TOPICOS_COMANDO];
 volatile uint32_t s_cmd_descartados = 0;
 
 void receber_dados(esp_mqtt_event_handle_t ev) {
-    if (s_cmd_topico[0] == 0) return;
-    // Mensagem maior que o buffer do esp-mqtt chega em pedaços: conta uma vez e ignora.
-    if (ev->current_data_offset != 0) return;
-    const bool topico_ok = ev->topic != nullptr && ev->topic_len == (int)strlen(s_cmd_topico) &&
-                           memcmp(ev->topic, s_cmd_topico, ev->topic_len) == 0;
-    if (!topico_ok) return;
+    // Mensagem maior que o buffer do esp-mqtt chega em pedaços: trata só o primeiro.
+    if (ev->current_data_offset != 0 || ev->topic == nullptr) return;
+    Caixa* cx = nullptr;
+    for (auto& c : s_caixa)
+        if (c.topico[0] && ev->topic_len == (int)strlen(c.topico) && memcmp(ev->topic, c.topico, ev->topic_len) == 0)
+            cx = &c;
+    if (cx == nullptr) return;
     // Retida: seria reaplicada a cada reconexão. Comando vale só no momento do envio.
-    const bool aceita = !ev->retain && ev->data_len == ev->total_data_len && ev->data_len > 0 &&
-                        ev->data_len <= (int)COMANDO_TAM_MAX;
+    Recebido novo = Recebido::Comando;
+    if (ev->retain) novo = Recebido::Retido;
+    else if (ev->data_len != ev->total_data_len || ev->total_data_len > (int)COMANDO_TAM_MAX) novo = Recebido::Grande;
+    else if (ev->data_len <= 0) return;  // vazio (é assim que se apaga uma retida): nada a fazer
     bool guardado = false;
     portENTER_CRITICAL(&s_mux);
-    if (aceita && !s_cmd_pendente) {
-        memcpy(s_cmd_buf, ev->data, ev->data_len);
-        s_cmd_buf[ev->data_len] = '\0';
-        s_cmd_pendente = true;
+    if (cx->estado == Recebido::Nada) {
+        if (novo == Recebido::Comando) {
+            memcpy(cx->buf, ev->data, ev->data_len);
+            cx->buf[ev->data_len] = '\0';
+        }
+        cx->estado = novo;
         guardado = true;
-    } else {
-        s_cmd_descartados++;
     }
+    if (!guardado || novo != Recebido::Comando) s_cmd_descartados++;
     portEXIT_CRITICAL(&s_mux);
-    if (!guardado)
-        Serial.printf("[mqtt] comando ignorado (retido=%d, %d de %d bytes, max %u)\n", (int)ev->retain,
-                      ev->data_len, ev->total_data_len, (unsigned)COMANDO_TAM_MAX);
+    if (!guardado || novo != Recebido::Comando)
+        Serial.printf("[mqtt] comando ignorado (retido=%d, %d de %d bytes, max %u, caixa %s)\n", (int)ev->retain,
+                      ev->data_len, ev->total_data_len, (unsigned)COMANDO_TAM_MAX, guardado ? "livre" : "ocupada");
 }
 
 void handler(void*, esp_event_base_t, int32_t id, void* dados) {
@@ -71,7 +79,8 @@ void handler(void*, esp_event_base_t, int32_t id, void* dados) {
             Serial.println(F("[mqtt] conectado"));
             // Sessão limpa: a assinatura é refeita a cada conexão e comandos
             // enviados com o dispositivo fora do ar não ficam guardados no broker.
-            if (s_cmd_topico[0]) esp_mqtt_client_subscribe(s_cliente, s_cmd_topico, 1);
+            for (auto& c : s_caixa)
+                if (c.topico[0]) esp_mqtt_client_subscribe(s_cliente, c.topico, 1);
             break;
         case MQTT_EVENT_DISCONNECTED:
             if (s_conectado) Serial.println(F("[mqtt] desconectado"));
@@ -161,26 +170,30 @@ bool confirmado(int msg_id) {
 
 uint32_t conexoes() { return s_conexoes; }
 
-void definir_topico_comando(const char* topico) {
-    strlcpy(s_cmd_topico, topico ? topico : "", sizeof s_cmd_topico);
+void definir_topico_comando(uint8_t canal, const char* topico) {
+    if (canal >= MAX_TOPICOS_COMANDO) return;
+    strlcpy(s_caixa[canal].topico, topico ? topico : "", sizeof s_caixa[canal].topico);
 }
 
-bool receber_comando(char* buf, size_t n) {
-    if (buf == nullptr || n == 0) return false;
-    bool ok = false;
+Recebido receber_comando(uint8_t canal, char* buf, size_t n) {
+    if (canal >= MAX_TOPICOS_COMANDO || buf == nullptr || n == 0) return Recebido::Nada;
+    Caixa& cx = s_caixa[canal];
+    buf[0] = '\0';
+    Recebido r;
     portENTER_CRITICAL(&s_mux);
-    if (s_cmd_pendente) {
+    r = cx.estado;
+    if (r == Recebido::Comando) {
         // Buffer do chamador pequeno demais: o comando é descartado, nunca truncado.
-        if (strlen(s_cmd_buf) < n) {
-            strcpy(buf, s_cmd_buf);
-            ok = true;
+        if (strlen(cx.buf) < n) {
+            strcpy(buf, cx.buf);
         } else {
             s_cmd_descartados++;
+            r = Recebido::Grande;
         }
-        s_cmd_pendente = false;
     }
+    cx.estado = Recebido::Nada;
     portEXIT_CRITICAL(&s_mux);
-    return ok;
+    return r;
 }
 
 uint32_t comandos_descartados() { return s_cmd_descartados; }

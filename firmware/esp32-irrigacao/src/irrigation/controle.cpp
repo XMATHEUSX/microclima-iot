@@ -6,6 +6,7 @@
 #include "app_state.h"
 #include "bombas.h"
 #include "irrigation_logic.h"
+#include "rega_manual.h"
 #include "autonomy/autonomy_calc.h"
 #include "rtc/relogio.h"
 #include "sensors/sensores.h"
@@ -21,6 +22,8 @@ struct TesteEmAndamento {
     uint8_t idx = 0;
     uint32_t inicio = 0;
     uint32_t duracao = 0;
+    bool manual = false;          // true = rega manual (comando/regar); false = teste da página
+    float umidade_inicio = NAN;   // só rega manual: leitura que justificou o pulso
 };
 
 void registrar_consumo(uint32_t duracao_ms, float vazao) {
@@ -44,6 +47,9 @@ void tarefa(void*) {
     ValidadeSensor validade[MAX_VASOS];
 
     TesteEmAndamento teste;
+    // Rega manual: instante da última de cada vaso (intervalo mínimo por vaso).
+    bool manual_ja[MAX_VASOS] = {false};
+    uint32_t manual_quando[MAX_VASOS] = {0};
     uint32_t ultima_leitura = 0;
     bool primeira_leitura = true;
     TickType_t proximo = xTaskGetTickCount();
@@ -93,14 +99,62 @@ void tarefa(void*) {
             }
         }
 
-        // --- Teste manual de bomba (calibração de vazão) ----------------------
+        // --- Comandos vindos da rede -------------------------------------------
+        // Esquece a rega manual antiga assim que o intervalo passa: mantém a
+        // conta de tempo correta mesmo com o millis() dando a volta.
+        for (uint8_t i = 0; i < NUM_VASOS; ++i)
+            if (manual_ja[i] && (uint32_t)(agora - manual_quando[i]) >= REGA_MANUAL_INTERVALO_MS) manual_ja[i] = false;
+
         Comando cmd;
-        if (!teste.ativo && ctl.bomba_ativa() < 0 && xQueueReceive(g_fila_comandos, &cmd, 0) == pdTRUE) {
-            if (cmd.tipo == Comando::Tipo::TesteBomba && !boia_baixa && cmd.vaso_idx < NUM_VASOS) {
-                uint32_t dur = cmd.duracao_ms;
-                if (dur > cfg[cmd.vaso_idx].tempo_maximo_bomba_ms) dur = cfg[cmd.vaso_idx].tempo_maximo_bomba_ms;
-                if (bombas::ligar(cmd.vaso_idx, dur)) {
-                    teste = {true, cmd.vaso_idx, agora, dur};
+        if (xQueuePeek(g_fila_comandos, &cmd, 0) == pdTRUE) {
+            const bool livre = !teste.ativo && ctl.bomba_ativa() < 0 && bombas::ativa() < 0;
+            if (cmd.tipo == Comando::Tipo::RegaManual) {
+                // Rega manual (comando/regar): sai da fila na hora, mesmo com a
+                // bomba ocupada, porque a resposta nesse caso é a recusa. A
+                // decisão é tomada AQUI, com a boia e a leitura deste instante.
+                xQueueReceive(g_fila_comandos, &cmd, 0);
+                const uint8_t i = cmd.vaso_idx;
+                ContextoRegaManual c;
+                c.vaso_idx = i;
+                c.num_vasos = NUM_VASOS;
+                c.boia_baixa = boia_baixa;
+                c.bomba_ocupada = !livre;
+                if (i < NUM_VASOS) {
+                    c.habilitado = cfg[i].habilitado;
+                    c.umidade = umidade[i];
+                    c.limite_retorno = cfg[i].limite_retorno;
+                    c.estado = ctl.estado(i);
+                    c.ja_regou_manual = manual_ja[i];
+                    c.ms_desde_ultima = (uint32_t)(agora - manual_quando[i]);
+                }
+                ResultadoComando r;
+                r.seq = cmd.seq;
+                r.motivo = avaliar_rega_manual(c);
+                // Pedido que ficou preso na fila (atrás de um teste de bomba, por
+                // exemplo) não vale mais: rega atrasada seria uma surpresa.
+                if ((uint32_t)(agora - cmd.criado_ms) >= REGA_MANUAL_VALIDADE_MS) r.motivo = MotivoRecusa::SemResposta;
+                r.umidade = c.umidade;
+                if (r.motivo == MotivoRecusa::Nenhum) {
+                    const uint32_t dur = duracao_rega_manual(cfg[i], g);  // nunca vem do pedido
+                    if (dur > 0 && bombas::ligar(i, dur)) {
+                        teste = {true, i, agora, dur, true, umidade[i]};
+                        manual_ja[i] = true;
+                        manual_quando[i] = agora;
+                        r.duracao_ms = dur;
+                    } else {
+                        r.motivo = MotivoRecusa::BombaOcupada;
+                    }
+                }
+                xQueueSend(g_fila_resultados, &r, 0);
+            } else if (livre) {
+                // Teste manual de bomba (calibração de vazão, pela página local).
+                xQueueReceive(g_fila_comandos, &cmd, 0);
+                if (cmd.tipo == Comando::Tipo::TesteBomba && !boia_baixa && cmd.vaso_idx < NUM_VASOS) {
+                    uint32_t dur = cmd.duracao_ms;
+                    if (dur > cfg[cmd.vaso_idx].tempo_maximo_bomba_ms) dur = cfg[cmd.vaso_idx].tempo_maximo_bomba_ms;
+                    if (bombas::ligar(cmd.vaso_idx, dur)) {
+                        teste = {true, cmd.vaso_idx, agora, dur, false, NAN};
+                    }
                 }
             }
         }
@@ -114,7 +168,8 @@ void tarefa(void*) {
                 const float vazao = cfg[teste.idx].vazao_ml_s;
                 registrar_consumo(dur, vazao);
                 Evento e;
-                e.tipo = TipoEvento::TesteBomba;
+                e.tipo = teste.manual ? TipoEvento::RegaManual : TipoEvento::TesteBomba;
+                if (teste.manual) e.umidade = teste.umidade_inicio;
                 e.vaso_id = teste.idx + 1;
                 e.duracao_ms = dur;
                 e.vazao_ml_s = vazao;

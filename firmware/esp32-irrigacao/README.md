@@ -37,7 +37,7 @@ Antes de gravar para uso real, troque `MC_AP_SENHA` e `MC_ADMIN_SENHA_PADRAO` no
 
 ## Configuração remota
 
-O `platformio.ini` compila com `-DMC_COMANDO_REMOTO=1`: o ESP32 assina o tópico `microclima/irrigacao/comando/config` e aceita alterações de limites, tempos e habilitação dos vasos, validadas como na página local. Não há comando que acione bomba. Troque o valor para `0` e o firmware volta a ser apenas publicador. Uso e regras: [docs/configuracao.md](../../docs/configuracao.md#configuração-remota-mqtt).
+O `platformio.ini` compila com `-DMC_COMANDO_REMOTO=1`: o ESP32 assina o tópico `microclima/irrigacao/comando/config` e aceita alterações de limites, tempos e habilitação dos vasos, validadas como na página local. Assina também `microclima/irrigacao/comando/regar`, que pede um pulso de rega em um vaso; o pedido só leva o vaso, e as travas (boia, sensor, umidade, bomba ocupada, 10 minutos por vaso) ficam em `src/irrigation/rega_manual.h`, com testes. Troque o valor para `0` e o firmware volta a ser apenas publicador. Uso e regras: [docs/configuracao.md](../../docs/configuracao.md#configuração-remota-mqtt).
 
 ## Testar sem hardware
 
