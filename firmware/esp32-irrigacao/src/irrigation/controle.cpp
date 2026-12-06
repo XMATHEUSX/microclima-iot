@@ -78,6 +78,10 @@ void tarefa(void*) {
                 const bool valida = eletricamente_ok && l.valida;
                 umidade[i] = valida ? l.umidade : NAN;
                 const int8_t ok = valida ? 1 : 0;
+                // Vaso desabilitado (canal sem sensor) não gera eventos de sensor:
+                // o pino flutua e encheria o Grafana de falha/recuperado. Ao
+                // habilitar, o estado volta a "desconhecido" e não dispara alarme falso.
+                if (!cfg[i].habilitado) { sensor_ok_ant[i] = -1; continue; }
                 if (ok != sensor_ok_ant[i] && !(sensor_ok_ant[i] == -1 && ok == 1)) {
                     Evento e;
                     e.tipo = ok ? TipoEvento::SensorRecuperado : TipoEvento::SensorFalha;

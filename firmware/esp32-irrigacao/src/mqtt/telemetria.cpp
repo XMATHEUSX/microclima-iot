@@ -111,6 +111,9 @@ void enfileirar_leituras() {
 
     for (uint8_t i = 0; i < NUM_VASOS; ++i) {
         const ConfigVaso& c = copia.vasos[i];
+        // Vaso desabilitado não publica leitura: o pino sem sensor flutua e
+        // geraria dados sem sentido no Grafana. Volta a publicar ao habilitar.
+        if (!c.habilitado) continue;
         const LeituraVaso& l = copia.leitura[i];
         JsonDocument doc;
         cabecalho(doc, ts);

@@ -179,6 +179,11 @@ function renderVasos() {
     box.innerHTML = cfg.vasos.map(v => `
       <div class="card" id="vaso-${v.vaso_id}">
         <div style="display:flex;justify-content:space-between;align-items:center"><h3>Vaso ${v.vaso_id}</h3><span class="pill" id="v${v.vaso_id}-estado">—</span></div>
+        <div id="v${v.vaso_id}-off" style="display:none">
+          <p class="mut">Vaso desabilitado: sem leitura e sem rega.</p>
+          <div class="row"><button onclick="habilitarVaso(${v.vaso_id})">Habilitar</button></div>
+        </div>
+        <div id="v${v.vaso_id}-corpo">
         <div class="big" id="v${v.vaso_id}-umid">—</div>
         <div class="mut" id="v${v.vaso_id}-mv">—</div>
         <label><input type="checkbox" id="v${v.vaso_id}-habilitado"> habilitado</label>
@@ -197,6 +202,7 @@ function renderVasos() {
           <button class="sec" onclick="calcVazao(${v.vaso_id})">Calcular vazão</button></div>
         </details>
         <div class="row"><button onclick="salvarConfig()">Salvar</button></div>
+        </div>
         <div class="msg" id="v${v.vaso_id}-msg"></div>
       </div>`).join('');
     box.dataset.pronto = 1;
@@ -206,7 +212,15 @@ function renderVasos() {
     for (const k of ['limite_seco', 'limite_retorno', 'tempo_maximo_bomba_ms', 'cal_seco_mv', 'cal_molhado_mv', 'vazao_ml_s'])
       $(`v${v.vaso_id}-${k}`).value = v[k];
     $(`v${v.vaso_id}-habilitado`).checked = v.habilitado;
+    aplicarHabilitado(v.vaso_id, v.habilitado);
   }
+}
+
+// Vaso desabilitado fica fechado: sem leitura, só o botão para habilitar.
+function aplicarHabilitado(id, hab) {
+  $(`v${id}-corpo`).style.display = hab ? '' : 'none';
+  $(`v${id}-off`).style.display = hab ? 'none' : '';
+  $(`v${id}-estado`).style.display = hab ? '' : 'none';
 }
 
 function renderGlobal() {
@@ -312,7 +326,13 @@ async function salvarConfig() {
     for (const v of dados.vasos) msg(`v${v.vaso_id}-msg`, 'Gravado.', true);
     editando = false;
     cfg = Object.assign(cfg, await api('/api/config'));
+    for (const v of cfg.vasos) aplicarHabilitado(v.vaso_id, v.habilitado);
   } catch (e) { msg('msg-cfg', e.message, false); }
+}
+
+async function habilitarVaso(id) {
+  $(`v${id}-habilitado`).checked = true;
+  await salvarConfig();
 }
 
 function usarLeitura(id, campo) {
