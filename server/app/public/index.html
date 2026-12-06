@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Microclima</title>
+  <meta name="description" content="Umidade, regas e reservatório dos vasos da varanda.">
+  <meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141a16" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Microclima">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icones/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icones/icone-180.png">
+  <link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+  <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+  <main id="tela" tabindex="-1"></main>
+  <nav id="abas" class="abas" aria-label="Seções" hidden>
+    <a href="#/" data-aba="inicio">Vasos</a>
+    <a href="#/alertas" data-aba="alertas">Alertas</a>
+  </nav>
+
+  <dialog id="dialogo-rega" aria-labelledby="rega-titulo">
+    <form id="rega-form" method="dialog">
+      <h2 id="rega-titulo">Regar agora</h2>
+      <p id="rega-texto"></p>
+      <div id="rega-campos">
+        <label for="rega-senha">Sua senha</label>
+        <input id="rega-senha" type="password" autocomplete="current-password" required>
+      </div>
+      <p id="rega-resultado" class="resultado" role="status" aria-live="polite" hidden></p>
+      <div class="acoes">
+        <button type="button" id="rega-cancelar" class="secundario">Cancelar</button>
+        <button type="submit" id="rega-confirmar">Regar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <noscript><p class="vazio">O Microclima precisa de JavaScript para funcionar.</p></noscript>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
