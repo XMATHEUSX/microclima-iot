@@ -1,0 +1,23 @@
+{
+  "name": "microclima-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backend e PWA do Microclima: ponte entre o celular e o MQTT do ESP32",
+  "type": "module",
+  "main": "src/servidor.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/servidor.js",
+    "test": "node --test test/",
+    "hash": "node scripts/gerar-hash.js",
+    "vapid": "node scripts/gerar-vapid.js"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.2.0",
+    "mqtt": "^5.10.0",
+    "web-push": "^3.6.7"
+  }
+}

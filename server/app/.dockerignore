@@ -1,0 +1,5 @@
+node_modules
+test
+dados
+.env
+npm-debug.log
