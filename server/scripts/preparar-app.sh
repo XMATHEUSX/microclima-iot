@@ -15,7 +15,10 @@ cd "$(dirname "$0")/.."
 [ -f .env ] || { echo "Falta o .env"; exit 1; }
 set -a; . ./.env; set +a
 
-cp -p .env ".env.antes-do-app.$(date +%Y%m%d-%H%M%S)"
+# Cópia do .env antes de mexer, fora da pasta do projeto (o rsync do deploy
+# apagaria um arquivo extra aqui dentro).
+mkdir -p /opt/backups/microclima
+(umask 077; cp -p .env "/opt/backups/microclima/env-antes-do-app-$(date +%Y%m%d-%H%M%S)")
 
 tem() { grep -q "^$1=..*" .env; }
 acrescentar() {  # nome valor
