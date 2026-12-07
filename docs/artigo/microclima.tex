@@ -119,7 +119,7 @@ A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmwar
 Item & Usado \\ \hline
 Microcontrolador & ESP32 DevKit (ESP32-D0WDQ6), 4 MB de \emph{flash} \\
 Umidade do solo & 2 sensores capacitivos, nos GPIO 32 e 33 \\
-Bombas & 2 microbombas submersíveis de 3 a 5 V \\
+Bombas & 2 microbombas submersíveis de 3 a 5 V, do mesmo modelo \\
 Acionamento & módulo de relés HW-316A, ativo em nível baixo (GPIO 25 e 26; alimentação do módulo chaveada pelo GPIO 27) \\
 Nível & boia do tipo \emph{reed} no GPIO 13; fio solto é lido como nível baixo \\
 Reservatório & balde com 3000 mL; reserva abaixo da boia configurada em 300 mL \\
@@ -216,7 +216,7 @@ Os testes foram organizados em quatro níveis, do mais barato ao mais próximo d
 \begin{enumerate}
 \item \emph{Testes unitários} da lógica de decisão, executados no computador: 55 casos que cobrem a conversão do sensor, a boia, a máquina de estados, a rega manual com cada motivo de recusa, a autonomia e a validação da configuração.
 \item \emph{Testes da plataforma} sem o dispositivo: regras de acesso do broker e o caminho das mensagens até o banco de dados.
-\item \emph{Testes de bancada} com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; o aplicativo foi acessado pela rede de casa e pela rede móvel.
+\item \emph{Testes de bancada} com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; os pedidos pelo aplicativo foram feitos pela rede de casa e pela rede móvel.
 \item \emph{Teste de 72 horas}, iniciado em 7 de dezembro às 15h08, com o sistema regando os dois vasos sem intervenção e a medição diária do volume do balde.
 \end{enumerate}
 
@@ -233,7 +233,7 @@ Os 55 casos de teste unitário foram aprovados na última execução, em 7 de de
 
 \subsection{Calibração}
 
-Os dois sensores foram gravados com 2700~mV no ar e 1100~mV na água. A vazão medida foi de 22~mL/s na bomba~1 e de 44~mL/s na bomba~2. A vazão de cada bomba foi medida uma única vez; como a bomba~2 resultou no dobro da bomba~1, a vazão é o valor que mais pode comprometer a estimativa de consumo, e a medição precisa ser repetida.
+Os dois sensores foram gravados com 2700~mV no ar e 1100~mV na água. A vazão medida foi de 22~mL/s na bomba~1 e de 44~mL/s na bomba~2. A vazão de cada bomba foi medida uma única vez; como a bomba~2 resultou no dobro da bomba~1, com bombas do mesmo modelo, a vazão é o valor que mais pode comprometer a estimativa de consumo, e a medição precisa ser repetida.
 
 \subsection{Rega automática e proteções}
 
@@ -252,7 +252,7 @@ Boia baixa & evento registrado 4 vezes; nenhum acionamento nos intervalos; rega 
 Persistência & limites, calibração, vazão e volume mantidos após os reinícios e duas trocas de firmware \\
 Rega pelo aplicativo & aceita: resposta positiva e umidade do vaso de 76 \% para 97 \%; recusada com o vaso em ciclo e com a boia baixa \\
 Limites pelo aplicativo & valores novos lidos de volta na própria placa \\
-Acesso de fora de casa & aplicativo acessível pela rede móvel; página da placa inacessível, como projetado \\
+Acesso de fora de casa & aplicativo acessível e rega pedida pela rede móvel; página da placa inacessível, como projetado \\
 Atualização OTA & firmware bom confirmado em 60 s; firmware sem rede desfeito em 5 min \\
 Dados insuficientes & autonomia mostrada como indisponível, com o motivo \\ \hline
 \end{tabular}
