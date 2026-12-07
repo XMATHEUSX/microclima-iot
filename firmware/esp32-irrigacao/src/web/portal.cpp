@@ -3,12 +3,14 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <LittleFS.h>
+#include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <cmath>
 #include <limits>
 #include <type_traits>
 #include "app_state.h"
+#include "irrigation/bombas.h"
 #include "mqtt/telemetria.h"
 #include "rtc/relogio.h"
 #include "storage/campos_json.h"
@@ -24,6 +26,8 @@ WebServer s_srv(80);
 ConfigRede* s_rede = nullptr;
 bool s_reiniciar = false;
 uint32_t s_reiniciar_em = 0;
+bool s_ota_autorizado = false;
+String s_ota_erro;
 
 // Política de acesso: qualquer pessoa na rede local pode ABRIR a página e LER
 // estado, leituras e configuração (as rotas GET não exigem senha e não devolvem
@@ -376,6 +380,49 @@ void h_post_rede() {
     s_reiniciar_em = millis() + 2000;
 }
 
+// ----------------------------------------------------------------------------
+// Atualização do firmware pela rede local (OTA): a página envia o firmware.bin
+// em multipart para /api/ota. Exige a senha de admin já no início do envio;
+// sem ela nada é gravado. A imagem vai para a outra partição de app e só passa
+// a valer se chegar inteira e válida (Update.end confere); senão o ESP32
+// continua no firmware atual. A configuração na NVS não é tocada.
+void h_ota_upload() {
+    HTTPUpload& up = s_srv.upload();
+    if (up.status == UPLOAD_FILE_START) {
+        s_ota_erro = "";
+        s_ota_autorizado = s_srv.authenticate("admin", s_rede->admin_senha);
+        if (!s_ota_autorizado) return;
+        bombas::desligar_todas();
+        Serial.printf("[ota] recebendo %s\n", up.filename.c_str());
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) s_ota_erro = Update.errorString();
+    } else if (up.status == UPLOAD_FILE_WRITE) {
+        if (!s_ota_autorizado || s_ota_erro.length()) return;
+        if (Update.write(up.buf, up.currentSize) != up.currentSize) s_ota_erro = Update.errorString();
+    } else if (up.status == UPLOAD_FILE_END) {
+        if (!s_ota_autorizado || s_ota_erro.length()) return;
+        if (!Update.end(true)) s_ota_erro = Update.errorString();
+        else Serial.printf("[ota] %u bytes gravados\n", (unsigned)up.totalSize);
+    } else if (up.status == UPLOAD_FILE_ABORTED) {
+        if (s_ota_autorizado) Update.abort();
+        s_ota_erro = "envio interrompido";
+    }
+}
+
+void h_ota_fim() {
+    if (!s_ota_autorizado) { autenticar(); return; }
+    s_ota_autorizado = false;
+    if (s_ota_erro.length() || !Update.isFinished()) {
+        erro(500, s_ota_erro.length() ? s_ota_erro.c_str() : "imagem incompleta");
+        return;
+    }
+    JsonDocument res;
+    res["ok"] = true;
+    res["mensagem"] = "firmware gravado; reiniciando em 2 s";
+    responder(200, res);
+    s_reiniciar = true;
+    s_reiniciar_em = millis() + 2000;
+}
+
 }  // namespace
 
 void iniciar(ConfigRede& rede) {
@@ -391,6 +438,7 @@ void iniciar(ConfigRede& rede) {
     s_srv.on("/api/bomba/teste", HTTP_POST, h_teste_bomba);
     s_srv.on("/api/rede", HTTP_GET, h_get_rede);
     s_srv.on("/api/rede", HTTP_POST, h_post_rede);
+    s_srv.on("/api/ota", HTTP_POST, h_ota_fim, h_ota_upload);
     s_srv.onNotFound([] { s_srv.send(404, "text/plain", "nao encontrado"); });
     s_srv.begin();
 }

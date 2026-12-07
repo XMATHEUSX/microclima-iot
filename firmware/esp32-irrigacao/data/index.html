@@ -108,6 +108,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border
     <div id="msg-rede" class="msg"></div>
   </section>
 
+  <section class="card">
+    <h2>Atualizar firmware</h2>
+    <p class="mut">Envie o <b>firmware.bin</b> gerado por <code>pio run -e esp32-4canais</code> (em <code>.pio/build/esp32-4canais/</code>). As bombas são desligadas durante o envio; a configuração continua. Se o arquivo chegar incompleto, a placa segue no firmware atual.</p>
+    <div class="row"><input id="ota-arq" type="file" accept=".bin"><button onclick="enviarFirmware()">Enviar e reiniciar</button></div>
+    <div id="msg-ota" class="msg"></div>
+  </section>
+
   <section class="card mut" id="rodape"></section>
 </main>
 
@@ -385,6 +392,25 @@ async function salvarRede() {
   if (corpo.admin_senha && corpo.admin_senha.length < 8) { msg('msg-rede', 'senha da página: mínimo 8 caracteres', false); return; }
   try { const r = await api('/api/rede', corpo); msg('msg-rede', r.mensagem, true); }
   catch (e) { msg('msg-rede', e.message, false); }
+}
+
+async function enviarFirmware(tentativa = 0) {
+  const arq = $('ota-arq').files[0];
+  if (!arq) { msg('msg-ota', 'escolha o arquivo firmware.bin', false); return; }
+  if (!credencial) { try { await pedirSenha(''); } catch (e) { return; } }
+  msg('msg-ota', 'Enviando ' + Math.round(arq.size / 1024) + ' KiB… não feche a página.', true);
+  const fd = new FormData(); fd.append('firmware', arq, arq.name);
+  try {
+    const r = await fetch('/api/ota', {method: 'POST', headers: {'X-Requested-With': 'fetch', 'Authorization': credencial}, body: fd});
+    if (r.status === 401 && tentativa < 2) {
+      credencial = null; sessionStorage.removeItem('mc_auth');
+      try { await pedirSenha('senha incorreta'); } catch (e) { return; }
+      return enviarFirmware(tentativa + 1);
+    }
+    let j = {}; try { j = await r.json(); } catch (_) {}
+    if (!r.ok) throw new Error((j.erros || ['erro HTTP ' + r.status]).join('; '));
+    msg('msg-ota', j.mensagem + ' · a página volta sozinha em alguns segundos.', true);
+  } catch (e) { msg('msg-ota', e.message, false); }
 }
 
 async function atualizar() {
