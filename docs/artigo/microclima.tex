@@ -98,12 +98,12 @@ A Figura~\ref{fig:camadas} organiza o sistema nas quatro camadas de uma arquitet
 \end{center}
 \end{figure}
 
-Três decisões definem o projeto e justificam essa divisão:
+O projeto parte de três decisões, que explicam essa divisão:
 
 \begin{enumerate}
-\item \emph{A decisão de regar é do ESP32.} A nuvem observa e pode pedir, mas nunca liga uma bomba. Um pedido de rega leva só o número do vaso; a duração do pulso e todas as proteções ficam no firmware. Assim, a perda da rede não interrompe a irrigação e um erro no servidor não pode manter uma bomba ligada.
-\item \emph{O celular não fala com o broker.} Um \emph{backend} no servidor faz a ponte entre o aplicativo e o MQTT, para que a senha do broker não fique guardada no aparelho do usuário e para que cada pedido passe por um login.
-\item \emph{A placa não aceita conexões vindas da internet.} É ela que abre a conexão de saída para o broker. A página local de configuração só existe dentro da rede de casa, o que dispensa abrir portas no roteador.
+\item Quem decide a rega é o ESP32. O servidor recebe os dados e pode enviar um pedido, mas não aciona bomba. O pedido de rega leva só o número do vaso; a duração do pulso e as proteções ficam no firmware. Se a rede cair, a irrigação continua, e um erro no servidor não consegue manter uma bomba ligada.
+\item O celular não se conecta ao broker. Entre o aplicativo e o MQTT há um \emph{backend} no servidor, de modo que a senha do broker não fica guardada no aparelho e todo pedido passa por um login.
+\item A placa não aceita conexões vindas da internet. É ela que abre a conexão com o broker, e a página local de configuração só existe dentro da rede de casa. Com isso não é preciso abrir portas no roteador.
 \end{enumerate}
 
 \subsection{Camada de Dispositivos}
@@ -202,7 +202,7 @@ A Figura~\ref{fig:estados} mostra a máquina de estados executada para cada vaso
 
 Nos testes, o pulso foi de 2~s e a espera de estabilização, de 300~s. Os limites foram de 30~\% e 50~\% no vaso~1 e de 45~\% e 65~\% no vaso~2. A lógica de decisão é escrita em funções que não dependem do \emph{hardware}, o que permite testá-la no computador.
 
-Como uma bomba ligada por engano esvazia o reservatório ou encharca um vaso, o firmware tem proteções independentes, listadas na Tabela~\ref{tab:seguranca} da mais interna para a mais externa.
+Uma bomba ligada por engano esvazia o reservatório ou encharca um vaso. Por isso o firmware tem proteções independentes entre si, listadas na Tabela~\ref{tab:seguranca} da mais interna para a mais externa.
 
 \begin{table}[hb]
 \begin{center}
@@ -248,13 +248,13 @@ O aplicativo é uma aplicação web progressiva, servida por HTTPS e protegida p
 
 \subsection{Como o sistema foi testado}
 
-Os testes foram organizados em quatro níveis, do mais barato ao mais próximo do uso real:
+Os testes foram feitos em quatro níveis, do mais simples de executar ao mais próximo do uso real:
 
 \begin{enumerate}
-\item \emph{Testes unitários} da lógica de decisão, executados no computador: 55 casos que cobrem a conversão do sensor, a boia, a máquina de estados, a rega manual com cada motivo de recusa, a autonomia e a validação da configuração.
-\item \emph{Testes da plataforma} sem o dispositivo: regras de acesso do broker e o caminho das mensagens até o banco de dados.
-\item \emph{Testes de bancada} com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; os pedidos pelo aplicativo foram feitos pela rede de casa e pela rede móvel.
-\item \emph{Teste de 72 horas}, iniciado em 7 de dezembro às 15h08, com o sistema regando os dois vasos sem intervenção e a medição diária do volume do balde.
+\item testes unitários da lógica de decisão, executados no computador: 55 casos que cobrem a conversão do sensor, a boia, a máquina de estados, a rega manual com cada motivo de recusa, a autonomia e a validação da configuração;
+\item testes da plataforma sem o dispositivo: regras de acesso do broker e o caminho das mensagens até o banco de dados;
+\item testes de bancada com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; os pedidos pelo aplicativo foram feitos pela rede de casa e pela rede móvel.
+\item teste de 72 horas, iniciado em 7 de dezembro às 15h08, com o sistema regando os dois vasos sem intervenção e a medição diária do volume do balde.
 \end{enumerate}
 
 Cada teste de bancada foi registrado em um arquivo de evidência no repositório, com o \emph{commit} testado, os passos, o resultado obtido e as limitações. Os números da Seção~\ref{sec:resultados} foram obtidos de três fontes: os eventos gravados no InfluxDB, as respostas da interface HTTP da própria placa e o texto da porta serial.
@@ -389,9 +389,9 @@ As seguintes limitações valem para os resultados apresentados:
 \label{sec:conclusao}
 %===============================================================================
 
-O protótipo atende aos objetivos que já puderam ser testados: rega somente o vaso que precisa, com limites próprios; respeita a boia; guarda a configuração; entrega os dados ao servidor, ao painel e ao aplicativo; e aceita pedidos de fora sem abrir mão das proteções locais. O sexto objetivo, a comparação entre o consumo estimado e o medido, depende do teste de 72 horas, ainda em andamento, e o funcionamento prolongado sem internet foi verificado apenas por teste unitário.
+O protótipo cumpre os objetivos que já foram testados. Ele rega somente o vaso que precisa, com limites próprios, respeita a boia e guarda a configuração. Os dados chegam ao servidor, ao painel e ao aplicativo, e os pedidos vindos de fora são atendidos sem contornar as proteções locais. Falta o sexto objetivo: a comparação entre o consumo estimado e o medido depende do teste de 72 horas, ainda em andamento. O funcionamento prolongado sem internet, por sua vez, só foi verificado por teste unitário.
 
-A decisão de manter a rega no ESP32 foi posta à prova no próprio dia dos testes. Em um dia de testes com dezenas de reinícios, duas trocas de firmware e uma falha de alimentação, nenhuma bomba ficou ligada além do pulso configurado, e a nuvem pôde ficar indisponível para a placa sem consequência para os vasos. O custo dessa escolha é um firmware maior, com a configuração e a fila de mensagens guardadas no dispositivo.
+Deixar a decisão da rega no ESP32 fez diferença já no dia dos testes. Com dezenas de reinícios, duas trocas de firmware e uma falha de alimentação, nenhuma bomba ficou ligada além do pulso configurado. Em troca, o firmware ficou maior, porque a configuração e a fila de mensagens precisam ficar no dispositivo.
 
 Os testes encontraram dois defeitos no firmware, um reinício que podia ser provocado pela rede local e uma rega indevida ao ligar, e os dois foram corrigidos. Mostraram também que a alimentação é o ponto mais frágil da montagem.
 
