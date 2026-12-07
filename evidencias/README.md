@@ -25,6 +25,8 @@ Nunca inclua senhas, tokens, SSID privado ou dados pessoais em capturas. Recorte
 | 2026-10-22 | Primeira conexão do ESP32 real com a VPS: Wi-Fi, TLS, autenticação, Telegraf, fila offline entre boots, alerta de offline | aprovado | [2026-10-22-esp32-real-vps-mqtt-tls.md](2026-10-22-esp32-real-vps-mqtt-tls.md) |
 | 2026-12-07 | OTA pela rede local: firmware bom confirmado em 60 s, firmware sem rede desfeito em 5 min, pedido sem senha recusado | aprovado; achou e corrigiu um reinício por pedido sem arquivo | [2026-12-07-ota-rede-local-e-retorno.md](2026-12-07-ota-rede-local-e-retorno.md) |
 | 2026-12-07 | App do celular com a placa real: rega aceita, recusas por ciclo e boia baixa, limites pelo app, alerta da boia e acesso pelo 4G | aprovado; faltam capturas e a recusa por intervalo de 10 min | [2026-12-07-app-com-a-placa.md](2026-12-07-app-com-a-placa.md) |
+| 2026-12-07 | Bancada: rega automática só no vaso seco, boia baixa bloqueando, persistência, calibração dos sensores e vazão das bombas | aprovado com 2 canais; faltam T4 e o corte durante o pulso | [2026-12-07-bancada-rega-boia-calibracao.md](2026-12-07-bancada-rega-boia-calibracao.md) |
+| 2026-12-07 | Ocorrência: reinícios por queda de tensão na fonte e no USB | resolvido com alimentação por USB e troca do cabo; causa na fonte não isolada | [2026-12-07-queda-de-tensao.md](2026-12-07-queda-de-tensao.md) |
 
 ## Pendentes
 
