@@ -198,6 +198,8 @@ flowchart LR
 | Dados insuficientes | autonomia sem 1 dia de histórico | página e app mostram "autonomia indisponível" com o motivo |
 | Calibração e vazão | pontos seco e molhado, bomba em copo medidor | sensores: 2700 mV seco e 1100 mV molhado; bombas: 22 mL/s e 44 mL/s |
 
+Registro completo, com horários e limitações: [bancada de 07/12](../evidencias/2026-12-07-bancada-rega-boia-calibracao.md).
+
 Eventos registrados no InfluxDB em 07/12, da 0h às 15h20:
 
 | Evento | Vaso 1 | Vaso 2 | Sem vaso |
@@ -270,7 +272,7 @@ Medições diárias, a preencher:
 
 | Dia | Data e hora | Volume medido (mL) | Volume estimado (mL) | Erro (%) | Autonomia exibida (dias) | Observações |
 |---|---|---|---|---|---|---|
-| 0 | 07/12 15:08 | | | | indisponível | |
+| 0 | 07/12 15:08 | *a medir* | 2142 | | indisponível | estimado = 3000 mL informados menos 858 mL consumidos; 15 acionamentos anteriores à vazão não entram na conta |
 | 1 | 08/12 | | | | | |
 | 2 | 09/12 | | | | | |
 | 3 | 10/12 | | | | | |
@@ -283,7 +285,7 @@ Critérios de aprovação: nenhuma rega manual necessária, nenhuma bomba ligada
 
 Com a placa alimentada pela fonte de 5 V no pino VIN, ela ficou estável por 1 hora e 44 minutos e depois entrou em um laço de reinícios: cerca de 2000 em 45 minutos, sempre no instante em que o rádio Wi-Fi liga. A serial mostrava `Brownout detector was triggered` e o campo `reinicio` passou de `energia_ligada` para `queda_tensao`. Depois de mexer na montagem, a placa voltou a subir pelo USB, e a alimentação passou a ser pelo USB.
 
-No USB o problema diminuiu, mas não sumiu: às 15:16 do mesmo dia a placa ficou cerca de 6 minutos fora do ar e voltou informando `queda_tensao`, com as duas bombas desligadas. A placa só voltou depois que o cabo USB foi trocado: com o cabo preto usado até então ela não subia, e com outro cabo, azul, subiu de imediato. O cabo é a causa mais provável dessa queda no USB. Para a queda na fonte, a causa exata não foi isolada.
+No USB o problema diminuiu, mas não sumiu: às 15:16 do mesmo dia a placa ficou cerca de 6 minutos fora do ar e voltou informando `queda_tensao`, com as duas bombas desligadas. A placa só voltou depois que o cabo USB foi trocado: com o cabo preto usado até então ela não subia, e com outro cabo, azul, subiu de imediato. O cabo é a causa mais provável dessa queda no USB. Para a queda na fonte, a causa exata não foi isolada. Registro completo: [ocorrência de 07/12](../evidencias/2026-12-07-queda-de-tensao.md).
 
 ### 9.2 Reinício por pedido de OTA sem arquivo
 
