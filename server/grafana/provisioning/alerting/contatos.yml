@@ -1,6 +1,10 @@
 # Ponto de contato e política de notificação dos alertas do Microclima.
 #
-# Canal: ntfy (https://ntfy.sh), o mesmo que o gastos-app usa. O tópico é um
+# Canal em uso: o app do celular (contato app-microclima, Web Push), desde
+# 07/12/2026. O ntfy continua definido como reserva: para voltar a ele, mude
+# "receiver" na política para ntfy-microclima e rode o deploy.
+#
+# ntfy (https://ntfy.sh), o mesmo que o gastos-app usa. O tópico é um
 # segredo (quem souber o nome recebe e pode publicar), por isso fica no .env
 # como MICROCLIMA_NTFY_TOPIC e chega ao Grafana por variável de ambiente.
 # Para receber no celular: app ntfy -> assinar o tópico.
@@ -25,9 +29,7 @@ contactPoints:
 
   # Web Push pelo app do celular (https://APP_DOMINIO). O backend recebe o JSON
   # padrão de webhook, confere o token e envia a notificação aos celulares
-  # inscritos. Ainda NÃO é o destino dos alertas: a política abaixo continua no
-  # ntfy até o push ser testado no celular. Para trocar, mude "receiver" para
-  # app-microclima e rode o deploy.
+  # inscritos. É o destino dos alertas (ver a política abaixo).
   - orgId: 1
     name: app-microclima
     receivers:
@@ -42,7 +44,7 @@ contactPoints:
 
 policies:
   - orgId: 1
-    receiver: ntfy-microclima
+    receiver: app-microclima
     group_by: ["alertname", "vaso_id"]
     group_wait: 30s
     group_interval: 5m

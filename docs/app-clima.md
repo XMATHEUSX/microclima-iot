@@ -139,7 +139,7 @@ O Grafana continua avaliando as regras de alerta. O ponto de contato `app-microc
 
 - **Ativar:** na tela inicial, **Ativar notificações de alerta**, e depois **Enviar teste**.
 - **iPhone:** só funciona com o app instalado na tela inicial (Compartilhar → Adicionar à Tela de Início), no iOS 16.4 ou mais novo.
-- **Troca do ntfy:** a política de notificação ainda aponta para `ntfy-microclima`. Depois de o teste chegar no celular, troque `receiver` para `app-microclima` em `contatos.yml` e rode o deploy.
+- **Troca do ntfy:** feita em 07/12/2026. A política de notificação aponta para `app-microclima`; o contato `ntfy-microclima` continua definido como reserva. Para voltar, troque `receiver` em `contatos.yml` e rode o deploy.
 
 ## Desenvolvimento e testes
 

@@ -7,7 +7,7 @@ flowchart LR
     E["ESP32"] -- "mqtts://mqtt.ficalscan.online:8883" --> M["Mosquitto"] --> T["Telegraf"] --> I[("InfluxDB")] --> G["Grafana"]
     C["Caddy compartilhado<br/>https://grafana.ficalscan.online"] --> G
     C -. certificado .-> M
-    G -- alertas --> N["ntfy"]
+    G -- alertas --> N["app do celular<br/>(Web Push)"]
     O(["operador<br/>config-remota.sh"]) -. "comando/config (só parâmetros)" .-> M
     M -. "comando/config" .-> E
 ```
@@ -19,7 +19,7 @@ flowchart LR
 | `.env.example` | domínios, senhas e token; copiar para `.env` no servidor |
 | `mosquitto/` | `mosquitto.conf` (8883 TLS + 1883 interno), `acl`, `certs/` (preenchida pelo script). Montada como diretório, não arquivo a arquivo: o rsync grava inode novo e um bind mount de arquivo ficaria preso ao antigo |
 | `telegraf/telegraf.conf` | cinco consumidores MQTT → medições do InfluxDB |
-| `grafana/` | datasource, dashboard, regras de alerta (`provisioning/alerting/alertas.yml`) e ponto de contato ntfy (`contatos.yml`, tópico em `MICROCLIMA_NTFY_TOPIC` no `.env`) |
+| `grafana/` | datasource, dashboard, regras de alerta (`provisioning/alerting/alertas.yml`) e pontos de contato (`contatos.yml`): o app do celular, em uso, e o ntfy, de reserva (tópico em `MICROCLIMA_NTFY_TOPIC` no `.env`) |
 | `scripts/deploy.sh` | **roda no seu computador**: rsync para `/opt/microclima`, `docker compose up -d`, recria Telegraf e Grafana (só releem `telegraf.conf` e os alertas provisionados na partida) e manda SIGHUP ao Mosquitto (relê acl, passwd e certificados) |
 | `scripts/criar-usuarios-mqtt.sh` | gera `mosquitto/passwd` com hash a partir do `.env`; o usuário `operador` só entra se `MQTT_OPERADOR_SENHA` estiver preenchida, e o `app-clima`, se `APP_MQTT_SENHA` estiver |
 | `app/` | app do celular: backend Node e PWA, um container (`microclima-app`) publicado em `172.17.0.1:3010`. Só sobe com `COMPOSE_PROFILES=app` no `.env` ([docs/app-clima.md](../docs/app-clima.md)) |
