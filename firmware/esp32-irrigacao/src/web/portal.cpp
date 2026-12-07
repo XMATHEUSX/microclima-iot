@@ -414,6 +414,10 @@ const char* ota_recusa(int& codigo) {
 }
 
 void h_ota_upload() {
+    // Um POST que não é multipart também cai aqui (modo "raw" do WebServer),
+    // e nesse caso não existe upload: s_srv.upload() leria um ponteiro nulo e
+    // a placa reiniciaria. Sem arquivo não há o que receber.
+    if (!s_srv.header("Content-Type").startsWith("multipart/form-data")) return;
     HTTPUpload& up = s_srv.upload();
     if (up.status == UPLOAD_FILE_START) {
         s_ota_erro = "";
@@ -517,8 +521,8 @@ void ota_manter_prova() {
 
 void iniciar(ConfigRede& rede) {
     s_rede = &rede;
-    static const char* cabecalhos[] = {"X-Requested-With"};
-    s_srv.collectHeaders(cabecalhos, 1);  // Authorization já é coletado por padrão
+    static const char* cabecalhos[] = {"X-Requested-With", "Content-Type"};
+    s_srv.collectHeaders(cabecalhos, 2);  // Authorization já é coletado por padrão
     s_srv.on("/", HTTP_GET, h_index);
     s_srv.on("/api/status", HTTP_GET, h_status);
     s_srv.on("/api/config", HTTP_GET, h_get_config);
