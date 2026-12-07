@@ -66,7 +66,7 @@ flowchart LR
 | Pronto | Em andamento |
 |---|---|
 | Lógica de controle coberta por 55 testes unitários; firmware compila para 1 e 4 canais | Teste de 72 h (T13), iniciado em 07/12 com dois vasos |
-| Pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados e com a placa real; alertas pelo app do celular | Calibração, montagem nos vasos e teste de 72 h |
+| Pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados e com a placa real; alertas pelo app do celular | Medição diária do balde, para comparar o volume estimado com o medido |
 | ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | [Relatório final](docs/relatorio-final.md) e apresentação |
 | Cabeça modular do vaso e caixa da eletrônica modeladas e impressas | Queda de internet de 1 h dentro do T13 (T7 e T8) |
 | Bancada com a placa real em 07/12: rega automática, boia, calibração, app do celular e OTA com retorno automático ([evidências](evidencias/README.md)) | |
