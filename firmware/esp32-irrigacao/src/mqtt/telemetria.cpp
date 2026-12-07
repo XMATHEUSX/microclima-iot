@@ -194,6 +194,7 @@ void publicar_estado() {
     }
     doc["online"] = true;
     doc["firmware"] = MC_FIRMWARE_VERSAO;
+    doc["compilado"] = MC_FIRMWARE_COMPILADO;
     doc["boot"] = s_boot;
     doc["uptime_s"] = (uint32_t)(millis() / 1000);
     doc["rssi"] = wifi::rssi();

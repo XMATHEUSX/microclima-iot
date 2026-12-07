@@ -101,6 +101,7 @@ void h_status() {
     }
     JsonDocument doc;
     doc["firmware"] = MC_FIRMWARE_VERSAO;
+    doc["compilado"] = MC_FIRMWARE_COMPILADO;
     doc["num_vasos"] = NUM_VASOS;
     doc["uptime_s"] = (uint32_t)(millis() / 1000);
     doc["boia"] = c.boia_baixa ? "baixo" : "normal";

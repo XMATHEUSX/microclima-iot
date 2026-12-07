@@ -12,6 +12,9 @@
 #ifndef MC_FIRMWARE_VERSAO
 #define MC_FIRMWARE_VERSAO "dev"
 #endif
+#ifndef MC_FIRMWARE_COMPILADO
+#define MC_FIRMWARE_COMPILADO "?"
+#endif
 
 // Configuração remota por MQTT (tópico comando/config). 0 = o firmware não
 // assina nenhum tópico e nada na nuvem altera parâmetros. Ligado por
