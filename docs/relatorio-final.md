@@ -272,7 +272,7 @@ Medições diárias, a preencher:
 
 | Dia | Data e hora | Volume medido (mL) | Volume estimado (mL) | Erro (%) | Autonomia exibida (dias) | Observações |
 |---|---|---|---|---|---|---|
-| 0 | 07/12 18:58 | 2120 | 2142 | 1,0 | indisponível | estimado = 3000 mL informados menos 858 mL consumidos; nenhuma rega entre 15:08 e a medição; 15 acionamentos anteriores à vazão não entram na conta da placa |
+| 0 | 07/12 18:58 | 2120 | 2142 | 1,0 | indisponível | estimado = 3000 mL informados menos 858 mL consumidos; nenhuma rega entre 15:08 e a medição; os 15 acionamentos anteriores à vazão não entram na conta da placa, e a água deles foi devolvida ao balde |
 | 1 | 08/12 | | | | | |
 | 2 | 09/12 | | | | | |
 | 3 | 10/12 | | | | | |

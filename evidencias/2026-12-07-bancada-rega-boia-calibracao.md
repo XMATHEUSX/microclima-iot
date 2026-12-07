@@ -81,7 +81,7 @@ Gráfico do dia, gerado dos dados do InfluxDB: [umidade-2026-12-07.svg](../docs/
 ## Erros encontrados e solução
 
 - A primeira leitura do sensor depois do boot saía seca e disparava um pulso a cada reinício. Corrigido no commit `ba0fc08`: a rega automática espera 20 s após o boot.
-- A placa registrou 15 acionamentos feitos antes de a vazão ser gravada (`acionamentos_sem_vazao`). Eles não entram no consumo estimado, que por isso fica abaixo do volume que saiu do balde no dia.
+- A placa registrou 15 acionamentos feitos antes de a vazão ser gravada (`acionamentos_sem_vazao`). Eles não entram no consumo estimado. A água bombeada neles foi devolvida ao balde; a medição das 18:58 encontrou 2120 mL, contra 2142 mL estimados.
 
 ## Limitações
 
