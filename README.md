@@ -47,6 +47,7 @@ flowchart LR
 5. [Teste MQTT da Aula 5](#teste-mqtt-da-aula-5)
 6. [Ordem de implementação](#ordem-de-implementação)
 7. [Fora do MVP e avisos](#fora-do-mvp)
+8. [Autoria e contribuição](#autoria-e-contribuição)
 
 ## Mapa do repositório
 
@@ -298,3 +299,13 @@ Cortina automatizada (Ropener), painel solar e bateria, reposição automática 
 - A umidade exibida é **relativa à calibração**, não umidade volumétrica do solo.
 - Nenhuma afirmação de economia de água ou benefício agronômico é feita sem teste.
 - O protótipo depende de energia elétrica.
+
+## Autoria e contribuição
+
+Projeto individual da disciplina IC47CP, Internet das Coisas (UTFPR Pato Branco, Prof. Dr. Fábio Favarim).
+
+| Integrante | Contribuição |
+|---|---|
+| Matheus Xavier | Projeto, montagem do hardware, firmware, servidor, app, testes e documentação |
+
+O artigo técnico do projeto está em [docs/artigo/microclima.pdf](docs/artigo/microclima.pdf).
