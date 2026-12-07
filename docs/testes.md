@@ -133,7 +133,7 @@ Preparação:
 1. 4 vasos com plantas/substrato, sensores calibrados ([calibracao.md](calibracao.md)), vazões calibradas.
 2. Encher o reservatório, **medir** o volume e informar na página. Registrar `reserva_ml`.
 3. Anotar: início, volume inicial, limites de cada vaso, versão do firmware.
-4. Pelo menos 2 dias completos de histórico antes do início, para a autonomia estar disponível (ou aceite que ela aparece durante o teste).
+4. Pelo menos 1 dia completo de histórico antes do início, para a autonomia estar disponível (ou aceite que ela aparece durante o teste).
 
 Durante 72 h (sem rega manual e sem reposição):
 

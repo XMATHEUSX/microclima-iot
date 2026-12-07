@@ -120,7 +120,7 @@ constexpr uint32_t REGA_MANUAL_VALIDADE_MS = REGA_MANUAL_TIMEOUT_RESPOSTA_MS / 2
 
 // Autonomia
 constexpr uint8_t AUTONOMIA_DIAS_HISTORICO = 7;          // média móvel dos últimos 7 dias completos
-constexpr uint8_t AUTONOMIA_DIAS_MINIMOS = 2;            // abaixo disso: "dados insuficientes"
+constexpr uint8_t AUTONOMIA_DIAS_MINIMOS = 1;            // abaixo disso: "dados insuficientes"
 
 // Relógio: qualquer horário anterior a 2025-01-01 é considerado inválido.
 constexpr int64_t EPOCH_MINIMO_VALIDO = 1735689600LL;

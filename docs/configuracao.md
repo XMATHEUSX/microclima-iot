@@ -103,7 +103,7 @@ flowchart LR
 
 1. Encha o reservatório, meça o volume (ou use a marcação do recipiente) e clique **Informar volume**.
 2. Ao completar a água depois, informe só o que foi adicionado em **Registrar reposição** (o firmware soma ao restante estimado). Se encher até a marca conhecida, prefira **Informar volume** de novo — zera o erro acumulado.
-3. A estimativa aparece após **2 dias completos** de histórico com as vazões calibradas.
+3. A estimativa aparece após **1 dia completo** de histórico com as vazões calibradas.
 
 Regras do histórico diário:
 
