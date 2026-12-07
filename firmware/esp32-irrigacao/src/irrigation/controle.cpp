@@ -180,7 +180,12 @@ void tarefa(void*) {
         } else {
             // --- Decisão de rega ---------------------------------------------
             EntradasControle in;
-            for (uint8_t i = 0; i < MAX_VASOS; ++i) in.umidade[i] = i < NUM_VASOS ? umidade[i] : NAN;
+            // Aquecimento: logo depois de ligar, o sensor capacitivo ainda está
+            // estabilizando e a primeira leitura pode sair "seca". Até
+            // AQUECIMENTO_SENSOR_MS a decisão automática enxerga leitura inválida
+            // (nunca inicia rega); página, MQTT e rega manual veem a leitura real.
+            const bool aquecendo = agora < AQUECIMENTO_SENSOR_MS;
+            for (uint8_t i = 0; i < MAX_VASOS; ++i) in.umidade[i] = (i < NUM_VASOS && !aquecendo) ? umidade[i] : NAN;
             in.boia_baixa = boia_baixa;
             const SaidaControle s = ctl.passo(agora, in, cfg, g);
 

@@ -93,6 +93,9 @@ constexpr uint8_t SENSOR_LEITURAS_RECUPERAR = 3;
 // Período das tarefas
 constexpr uint32_t PERIODO_CONTROLE_MS = 200;
 constexpr uint32_t PERIODO_LEITURA_SENSOR_MS = 2000;
+// Depois do boot, a rega automática espera o sensor estabilizar (evita um
+// pulso a cada reinício, inclusive em sequência de quedas de tensão).
+constexpr uint32_t AQUECIMENTO_SENSOR_MS = 20000;
 // Sensores ambientais (I2C): lidos pela tarefa de REDE, nunca pela de controle,
 // para que o barramento I2C (compartilhado com o RTC) fique em uma tarefa só.
 constexpr uint32_t PERIODO_LEITURA_AMBIENTE_MS = 10000;
