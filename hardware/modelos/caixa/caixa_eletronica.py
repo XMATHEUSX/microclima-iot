@@ -31,7 +31,7 @@ P = dict(
     tampa_e=2.4,    # espessura da placa da tampa
     aba_h=7.0,      # altura da aba que entra na caixa
     aba_e=1.6,      # espessura da aba
-    folga=0.35,     # folga da aba (aumente se ficar apertada)
+    folga=0.2,      # folga da aba: 0,35 ficou um pouco frouxa no teste (07/12); aumente se ficar apertada
     # relé HW-316A 4 canais (medir!)
     rele_c=75.0, rele_l=55.0,   # medido: 7,5 x 5,5 x 2 cm (pinos virados para a protoboard)
     # protoboard 400 furos (medir!)
