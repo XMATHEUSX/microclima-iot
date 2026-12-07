@@ -106,7 +106,7 @@ Adicionado em 06/12. O firmware (`comando/regar`), o backend e o PWA estão no r
 | A5 | No Android e no iPhone: abrir, entrar, instalar na tela inicial e ver os 2 vasos atualizando | A3 |
 | A6 | Mudar um limite pelo app e conferir na página local do ESP32 e no tópico `config` | A5 |
 | A7 | Regar agora: aceito com o vaso abaixo do limite de retorno; recusado com boia baixa, com o vaso úmido e na segunda tentativa antes de 10 minutos; evento `rega_manual` no Grafana | A4 e A5 |
-| A8 | Ativar as notificações, enviar o teste e, depois de chegar, trocar a política de alertas do ntfy para `app-microclima` | A5 |
+| A8 | ~~Ativar as notificações, enviar o teste e trocar a política de alertas do ntfy para `app-microclima`~~ feito em 07/12/2026; falta só provocar um alerta real (boia baixa) e ver chegar | A5 |
 | A9 | Conferir nos logs do Grafana, depois do deploy, se o ponto de contato `app-microclima` foi provisionado sem erro | A2 |
 
 ## Como manter esta lista
