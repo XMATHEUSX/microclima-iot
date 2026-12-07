@@ -37,7 +37,7 @@ tem APP_MQTT_USUARIO     || acrescentar APP_MQTT_USUARIO app-clima
 tem APP_MQTT_SENHA       || acrescentar APP_MQTT_SENHA "$(openssl rand -hex 24)"
 tem APP_SESSAO_SEGREDO   || acrescentar APP_SESSAO_SEGREDO "$(openssl rand -hex 32)"
 tem ALERTA_WEBHOOK_TOKEN || acrescentar ALERTA_WEBHOOK_TOKEN "$(openssl rand -hex 24)"
-tem APP_PLANTAS          || acrescentar APP_PLANTAS '"1=Manjericão,2=Tomilho"'
+tem APP_PLANTAS          || acrescentar APP_PLANTAS '"1=Tomilho,2=Manjericão"'
 
 if ! tem VAPID_PUBLIC || ! tem VAPID_PRIVATE; then
   # Gera o par dentro da imagem do app (o servidor não tem Node instalado).
