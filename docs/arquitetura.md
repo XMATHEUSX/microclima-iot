@@ -24,7 +24,7 @@ flowchart LR
         MQ["Mosquitto<br/>:8883 TLS · ACL"] --> TG["Telegraf<br/>json_v2"] --> IN["InfluxDB<br/>bucket microclima"] --> GF["Grafana<br/>dashboard + 4 alertas"]
         CA["Caddy compartilhado<br/>:443 HTTPS · certificados"] --> GF
         CA -. certificado .-> MQ
-        GF --> NT["ntfy<br/>notificação no celular"]
+        GF --> NT["App do celular<br/>notificação por Web Push"]
     end
     E -- "MQTT QoS 1 · TLS<br/>publica; assina comando/config e comando/regar" --> MQ
     style E fill:#e8f0fe,stroke:#1f6feb,stroke-width:2px
@@ -135,7 +135,7 @@ flowchart LR
     E["ESP32<br/>JSON com ts_ms"] -- "microclima/irrigacao/#" --> M["Mosquitto"]
     M -- "5 consumidores MQTT" --> T["Telegraf<br/>json_v2: ts_ms vira o timestamp"]
     T --> I[("InfluxDB<br/>medições umidade, reservatorio,<br/>autonomia, ambiente, eventos, estado")]
-    I --> G["Grafana<br/>15 painéis · 4 alertas"]
+    I --> G["Grafana<br/>13 painéis · 4 alertas"]
 ```
 
 ## Decisões e alternativas descartadas

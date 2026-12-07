@@ -8,7 +8,7 @@
 [![MQTT](https://img.shields.io/badge/MQTT-TLS%208883%20%C2%B7%20QoS%201-purple?logo=eclipsemosquitto&logoColor=white)](docs/topicos-mqtt.md)
 [![Grafana](https://img.shields.io/badge/Grafana-dashboard%20%2B%20alertas-orange?logo=grafana&logoColor=white)](server/grafana)
 [![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-55%20passando-brightgreen)](docs/testes.md)
-[![Status](https://img.shields.io/badge/status-valida%C3%A7%C3%A3o%20em%20bancada-yellow)](docs/cronograma.md)
+[![Status](https://img.shields.io/badge/status-teste%20de%2072%20h-yellow)](docs/cronograma.md)
 
 Projeto da disciplina de Internet das Coisas · Engenharia de Computação · UTFPR Pato Branco
 
@@ -30,7 +30,7 @@ flowchart LR
     end
     subgraph vps["☁️ VPS Hetzner — Docker"]
         direction LR
-        M["Mosquitto<br/>8883 TLS · ACL"] --> T["Telegraf"] --> I["InfluxDB"] --> G["Grafana<br/>dashboard + alertas ntfy"]
+        M["Mosquitto<br/>8883 TLS · ACL"] --> T["Telegraf"] --> I["InfluxDB"] --> G["Grafana<br/>dashboard + alertas no app"]
     end
     E -- "MQTT · QoS 1 · TLS<br/>telemetria e eventos" --> M
     M -. "comando/config · só parâmetros<br/>comando/regar · pedido com travas" .-> E
@@ -65,10 +65,11 @@ flowchart LR
 
 | Pronto | Em andamento |
 |---|---|
-| Lógica de controle coberta por 55 testes unitários; firmware compila para 1 e 4 canais | Validação em bancada com sensores, bombas, boia e RTC reais, iniciada em 11/11 pelo módulo relé HW-316A (ativo em nível baixo) |
-| Pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados; alertas por ntfy | Calibração, montagem nos vasos e teste de 72 h |
-| ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | Relatório e apresentação final |
-| Cabeça modular do vaso modelada e com STL prontos | Impressão e ajuste de medidas |
+| Lógica de controle coberta por 55 testes unitários; firmware compila para 1 e 4 canais | Teste de 72 h (T13), iniciado em 07/12 com dois vasos |
+| Pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados e com a placa real; alertas pelo app do celular | Calibração, montagem nos vasos e teste de 72 h |
+| ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | [Relatório final](docs/relatorio-final.md) e apresentação |
+| Cabeça modular do vaso e caixa da eletrônica modeladas e impressas | Queda de internet de 1 h dentro do T13 (T7 e T8) |
+| Bancada com a placa real em 07/12: rega automática, boia, calibração, app do celular e OTA com retorno automático ([evidências](evidencias/README.md)) | |
 
 Plano semana a semana, marcos e riscos: [docs/cronograma.md](docs/cronograma.md). O que falta, item a item: [docs/pendencias.md](docs/pendencias.md).
 
@@ -183,7 +184,7 @@ consumo médio diário   = média dos últimos 7 dias completos
 dias restantes         = água útil restante ÷ consumo médio diário
 ```
 
-Sem vazão calibrada, sem volume informado ou com menos de 2 dias completos de histórico, a página e o Grafana mostram **"Autonomia indisponível: dados insuficientes"** com o motivo. É uma **estimativa** — não garante um número fixo de dias. Ver [docs/configuracao.md](docs/configuracao.md#reservatório-e-autonomia).
+Sem vazão calibrada, sem volume informado ou com menos de 1 dia completo de histórico, a página e o Grafana mostram **"Autonomia indisponível: dados insuficientes"** com o motivo. É uma **estimativa** — não garante um número fixo de dias. Ver [docs/configuracao.md](docs/configuracao.md#reservatório-e-autonomia).
 
 ### 10. Como configurar cada vaso?
 
@@ -217,7 +218,7 @@ Guia completo (DNS na Cloudflare, Caddy compartilhado, firewall, cron de certifi
 
 ### 13. Como visualizar os dados no Grafana?
 
-Acesse `https://<GRAFANA_DOMINIO>` com o usuário do `.env`. O dashboard **Microclima — Irrigação** já vem provisionado: autonomia, situação da estimativa, boia, dispositivo online/offline, fila offline, falhas no período, umidade por vaso com o limite de cada um, acionamentos e consumo por dia, água útil, sinal Wi-Fi, ambiente e a tabela de eventos. Quatro regras de alerta notificam pelo app **ntfy**: reservatório baixo, dispositivo offline, vaso seco por 2 h e rega sem resposta. Para testar sem hardware: `./scripts/simular-dispositivo.sh`.
+Acesse `https://<GRAFANA_DOMINIO>` com o usuário do `.env`. O dashboard **Microclima — Irrigação** já vem provisionado: autonomia, situação da estimativa, boia, dispositivo online/offline, fila offline, falhas no período, umidade por vaso com o limite de cada um, acionamentos e consumo por dia, água útil, sinal Wi-Fi e a tabela de eventos. Quatro regras de alerta notificam pelo **app do celular** (Web Push): reservatório baixo, dispositivo offline, vaso seco por 2 h e rega sem resposta. Para testar sem hardware: `./scripts/simular-dispositivo.sh`.
 
 ### 14. Como reproduzir os testes do MVP?
 
