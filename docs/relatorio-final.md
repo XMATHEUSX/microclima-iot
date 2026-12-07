@@ -281,7 +281,9 @@ Critérios de aprovação: nenhuma rega manual necessária, nenhuma bomba ligada
 
 ### 9.1 Reinícios por queda de tensão
 
-Com a placa alimentada pela fonte de 5 V no pino VIN, ela ficou estável por 1 hora e 44 minutos e depois entrou em um laço de reinícios: cerca de 2000 em 45 minutos, sempre no instante em que o rádio Wi-Fi liga. A serial mostrava `Brownout detector was triggered` e o campo `reinicio` passou de `energia_ligada` para `queda_tensao`. Depois de mexer na montagem, a placa voltou a subir pelo USB, e a alimentação passou a ser pelo USB. A causa exata não foi isolada.
+Com a placa alimentada pela fonte de 5 V no pino VIN, ela ficou estável por 1 hora e 44 minutos e depois entrou em um laço de reinícios: cerca de 2000 em 45 minutos, sempre no instante em que o rádio Wi-Fi liga. A serial mostrava `Brownout detector was triggered` e o campo `reinicio` passou de `energia_ligada` para `queda_tensao`. Depois de mexer na montagem, a placa voltou a subir pelo USB, e a alimentação passou a ser pelo USB.
+
+No USB o problema diminuiu, mas não sumiu: às 15:16 do mesmo dia a placa ficou cerca de 6 minutos fora do ar e voltou informando `queda_tensao`, com as duas bombas desligadas. A causa exata não foi isolada. As suspeitas são a corrente disponível na porta USB, o cabo e o módulo de relés alimentado pela própria placa.
 
 ### 9.2 Reinício por pedido de OTA sem arquivo
 
@@ -302,7 +304,7 @@ Um envio de firmware pelo OTA não permaneceu na placa. A causa foi o laço de r
 - O protótipo depende de energia elétrica e não tem bateria.
 - A montagem final tem dois vasos; os quatro canais só foram exercitados nos testes unitários.
 - O RTC não foi ligado: sem internet após um corte de energia, a placa não tem a hora certa.
-- A causa da queda de tensão na fonte não foi identificada; os testes de bomba valem para a alimentação por USB.
+- A causa das quedas de tensão não foi identificada, e uma delas ocorreu com a placa no USB; os testes de bomba valem para a alimentação por USB.
 - A senha da página local trafega em HTTP na rede de casa, e a imagem do firmware não é assinada.
 - A recusa por intervalo de 10 minutos e a notificação de offline com o app fechado não foram observadas isoladamente.
 - Nenhuma afirmação de economia de água ou de benefício para as plantas é feita.
