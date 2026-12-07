@@ -23,6 +23,7 @@ Nunca inclua senhas, tokens, SSID privado ou dados pessoais em capturas. Recorte
 | 2026-10-22 | ACL do Mosquitto: usuário `telegraf` somente leitura, `esp32-irrigacao-01` publica | aprovado | [2026-10-22-validacao-acl-mosquitto.md](2026-10-22-validacao-acl-mosquitto.md) |
 | 2026-11-12 | Configuração remota por MQTT: ACL do `operador` e script `config-remota.sh` em broker local (sem ESP32) | aprovado em broker local; falta hardware e servidor | [2026-11-12-config-remota-acl-e-script.md](2026-11-12-config-remota-acl-e-script.md) |
 | 2026-10-22 | Primeira conexão do ESP32 real com a VPS: Wi-Fi, TLS, autenticação, Telegraf, fila offline entre boots, alerta de offline | aprovado | [2026-10-22-esp32-real-vps-mqtt-tls.md](2026-10-22-esp32-real-vps-mqtt-tls.md) |
+| 2026-12-07 | OTA pela rede local: firmware bom confirmado em 60 s, firmware sem rede desfeito em 5 min, pedido sem senha recusado | aprovado; achou e corrigiu um reinício por pedido sem arquivo | [2026-12-07-ota-rede-local-e-retorno.md](2026-12-07-ota-rede-local-e-retorno.md) |
 
 ## Pendentes
 
