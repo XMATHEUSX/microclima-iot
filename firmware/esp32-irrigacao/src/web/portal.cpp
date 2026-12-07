@@ -382,37 +382,83 @@ void h_post_rede() {
 
 // ----------------------------------------------------------------------------
 // Atualização do firmware pela rede local (OTA): a página envia o firmware.bin
-// em multipart para /api/ota. Exige a senha de admin já no início do envio;
-// sem ela nada é gravado. A imagem vai para a outra partição de app e só passa
-// a valer se chegar inteira e válida (Update.end confere); senão o ESP32
-// continua no firmware atual. A configuração na NVS não é tocada.
+// em multipart para /api/ota. Quem troca o firmware controla as bombas, então
+// esta rota é a mais restrita da página. Antes de gravar o primeiro byte:
+//   1. a senha de admin tem de estar certa;
+//   2. a senha não pode ser a de fábrica (está no código-fonte, que é público);
+//   3. o pedido tem de vir da própria página (cabeçalho X-Requested-With): um
+//      formulário de outro site, aberto no navegador de quem está na rede, não
+//      consegue enviar esse cabeçalho;
+//   4. nenhuma bomba ligada nem teste de bomba em andamento.
+// A imagem vai para a outra partição de app e só passa a valer se chegar
+// inteira e válida (Update.end confere); senão o ESP32 continua no firmware
+// atual. A configuração na NVS não é tocada.
+#ifndef MC_ADMIN_SENHA_PADRAO
+#define MC_ADMIN_SENHA_PADRAO "microclima"
+#endif
+
+// Motivo da recusa (nullptr = pode gravar). Não envia resposta: é chamada
+// também durante o recebimento do arquivo, quando ainda não se pode responder.
+const char* ota_recusa(int& codigo) {
+    if (!s_srv.authenticate("admin", s_rede->admin_senha)) { codigo = 401; return "senha necessaria"; }
+    if (strcmp(s_rede->admin_senha, MC_ADMIN_SENHA_PADRAO) == 0) {
+        codigo = 403;
+        return "troque a senha de fabrica da pagina antes de atualizar o firmware";
+    }
+    if (!s_srv.hasHeader("X-Requested-With")) { codigo = 403; return "atualizacao so pela pagina do dispositivo"; }
+    return nullptr;
+}
+
 void h_ota_upload() {
     HTTPUpload& up = s_srv.upload();
     if (up.status == UPLOAD_FILE_START) {
         s_ota_erro = "";
-        s_ota_autorizado = s_srv.authenticate("admin", s_rede->admin_senha);
+        int codigo = 0;
+        s_ota_autorizado = ota_recusa(codigo) == nullptr;
         if (!s_ota_autorizado) return;
+        bool ocupado;
+        {
+            Trava t;
+            ocupado = g_estado.bomba_ativa >= 0 || g_estado.teste_bomba_ativo;
+        }
+        if (ocupado) { s_ota_erro = "bomba ligada: aguarde a rega terminar"; return; }
         bombas::desligar_todas();
         Serial.printf("[ota] recebendo %s\n", up.filename.c_str());
         if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) s_ota_erro = Update.errorString();
     } else if (up.status == UPLOAD_FILE_WRITE) {
         if (!s_ota_autorizado || s_ota_erro.length()) return;
-        if (Update.write(up.buf, up.currentSize) != up.currentSize) s_ota_erro = Update.errorString();
+        if (Update.write(up.buf, up.currentSize) != up.currentSize) {
+            s_ota_erro = Update.errorString();
+            Update.abort();
+        }
     } else if (up.status == UPLOAD_FILE_END) {
         if (!s_ota_autorizado || s_ota_erro.length()) return;
         if (!Update.end(true)) s_ota_erro = Update.errorString();
         else Serial.printf("[ota] %u bytes gravados\n", (unsigned)up.totalSize);
     } else if (up.status == UPLOAD_FILE_ABORTED) {
         if (s_ota_autorizado) Update.abort();
+        s_ota_autorizado = false;
         s_ota_erro = "envio interrompido";
     }
 }
 
 void h_ota_fim() {
-    if (!s_ota_autorizado) { autenticar(); return; }
+    // Confere tudo de novo neste pedido: a autorização guardada durante o
+    // recebimento nunca vale sozinha.
+    const bool recebido = s_ota_autorizado;
     s_ota_autorizado = false;
+    int codigo = 0;
+    const char* recusa = ota_recusa(codigo);
+    if (recusa != nullptr || !recebido) {
+        if (Update.isRunning()) Update.abort();
+        if (recusa == nullptr) erro(400, "arquivo de firmware ausente");
+        else if (codigo == 401) autenticar();
+        else erro(codigo, recusa);
+        return;
+    }
     if (s_ota_erro.length() || !Update.isFinished()) {
-        erro(500, s_ota_erro.length() ? s_ota_erro.c_str() : "imagem incompleta");
+        if (Update.isRunning()) Update.abort();
+        erro(s_ota_erro.startsWith("bomba") ? 409 : 500, s_ota_erro.length() ? s_ota_erro.c_str() : "imagem incompleta");
         return;
     }
     JsonDocument res;

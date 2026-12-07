@@ -110,7 +110,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td{padding:3px 0;border
 
   <section class="card">
     <h2>Atualizar firmware</h2>
-    <p class="mut">Envie o <b>firmware.bin</b> gerado por <code>pio run -e esp32-4canais</code> (em <code>.pio/build/esp32-4canais/</code>). As bombas são desligadas durante o envio; a configuração continua. Se o arquivo chegar incompleto, a placa segue no firmware atual.</p>
+    <p class="mut">Envie o <b>firmware.bin</b> gerado por <code>pio run -e esp32-4canais</code> (em <code>.pio/build/esp32-4canais/</code>). As bombas são desligadas durante o envio; a configuração continua. Se o arquivo chegar incompleto, a placa segue no firmware atual. Só funciona depois de trocar a senha de fábrica da página, e não durante uma rega.</p>
     <div class="row"><input id="ota-arq" type="file" accept=".bin"><button onclick="enviarFirmware()">Enviar e reiniciar</button></div>
     <div id="msg-ota" class="msg"></div>
   </section>
