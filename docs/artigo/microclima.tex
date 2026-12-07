@@ -1,0 +1,397 @@
+%===============================================================================
+% Microclima IoT: artigo técnico do projeto final de IC47CP (UTFPR Pato Branco)
+% Template: SBAI/SBSE 2025 da SBA (classe ifacconf, estilo IFAC).
+% Compilar com pdflatex. Precisa de ifacconf.cls na mesma pasta (vem no template).
+%===============================================================================
+\documentclass[a4paper]{ifacconf}
+\usepackage{graphicx,amsmath,url}
+\usepackage[round]{natbib}
+\def\portugues{1}
+\usepackage[spanish,brazil,english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{ae}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\graphicspath{{figuras/}}
+\newcommand{\cod}[1]{\texttt{#1}}
+
+\begin{document}
+\selectlanguage{brazil}
+\begin{frontmatter}
+
+\title{Microclima: Irrigação Automática de Vasos com Decisão Local no ESP32, Histórico em Nuvem e Aplicativo Web}
+
+\author[First]{Matheus Xavier}
+
+\address[First]{Engenharia de Computação, Universidade Tecnológica Federal do Paraná, Campus Pato Branco, PR\\
+Disciplina IC47CP, Internet das Coisas, Prof. Dr. Fábio Favarim}
+
+\selectlanguage{english}
+\renewcommand{\abstractname}{{\bf Abstract:~}}
+\begin{abstract}
+This paper describes Microclima, an Internet of Things prototype that waters potted plants automatically. An ESP32 reads one capacitive soil moisture sensor per pot and a float switch in the water reservoir, and drives one small pump per pot through a relay module. The watering decision is taken on the device by a state machine with hysteresis and several safety layers, so irrigation continues when the internet is down. Telemetry and events are published over MQTT with TLS to a server running Mosquitto, Telegraf, InfluxDB and Grafana. A web application lets the user follow the pots, change the moisture limits and request a watering, which the device accepts or refuses according to its state at that moment. Bench tests with two pots, carried out on 7 December 2026, confirmed automatic watering of the correct pot, blocking of the pumps by the float switch, configuration persistence across reboots, remote commands with their refusals, alerts on the phone and over-the-air firmware update with automatic rollback. The tests also exposed two firmware defects, which were fixed, and a supply voltage problem whose cause was only partly identified. A 72-hour test that compares estimated and measured water consumption was still running when this paper was written.
+\end{abstract}
+
+\selectlanguage{brazil}
+{\noindent \bf Resumo}: Este artigo descreve o Microclima, um protótipo de Internet das Coisas que rega vasos de plantas automaticamente. Um ESP32 lê um sensor capacitivo de umidade do solo por vaso e uma boia no reservatório, e aciona uma microbomba por vaso por meio de um módulo de relés. A decisão de regar é tomada no próprio dispositivo, por uma máquina de estados com histerese e várias camadas de segurança, de modo que a irrigação continua quando a internet cai. A telemetria e os eventos são publicados por MQTT com TLS em um servidor com Mosquitto, Telegraf, InfluxDB e Grafana. Um aplicativo web permite acompanhar os vasos, mudar os limites de umidade e pedir uma rega, que o dispositivo aceita ou recusa conforme o seu estado no momento. Testes de bancada com dois vasos, feitos em 7 de dezembro de 2026, comprovaram a rega automática do vaso correto, o bloqueio das bombas pela boia, a permanência da configuração após reinícios, os comandos remotos com as suas recusas, os alertas no celular e a atualização do firmware pela rede com retorno automático. Os testes também revelaram dois defeitos do firmware, que foram corrigidos, e um problema de tensão de alimentação cuja causa foi identificada só em parte. Um teste de 72 horas, que compara o consumo de água estimado com o medido, ainda estava em andamento quando este artigo foi escrito.
+
+\selectlanguage{english}
+\begin{keyword}
+Internet of Things; automatic irrigation; ESP32; MQTT; soil moisture; embedded systems; fault tolerance.
+\end{keyword}
+
+\selectlanguage{brazil}
+{\noindent\it Palavras-chaves:} Internet das Coisas; irrigação automática; ESP32; MQTT; umidade do solo; sistemas embarcados; tolerância a falhas.
+
+\end{frontmatter}
+
+%===============================================================================
+\section{Introdução}
+%===============================================================================
+
+Plantas em vaso dependem de rega regular. Quem viaja, passa o dia fora ou simplesmente esquece acaba com plantas secas, ou encharcadas quando tenta compensar. Temporizadores de irrigação resolvem a regularidade, mas regam mesmo quando o solo ainda está úmido e não avisam quando a água do reservatório acaba.
+
+A Internet das Coisas (IoT, do inglês \emph{Internet of Things}) liga sensores e atuadores a serviços de rede que guardam o histórico e permitem acompanhar o sistema à distância \citep{atzori2010}. Em um sistema de irrigação, porém, depender da rede para decidir quando regar é um risco: uma queda de internet de um dia pode secar uma planta, e um comando errado vindo de fora pode deixar uma bomba ligada.
+
+O Microclima foi construído em torno dessa preocupação. A necessidade atendida é a de quem cultiva poucos vasos em casa e quer manter a umidade de cada um dentro de uma faixa própria, sem intervenção diária. Os objetivos do projeto são:
+
+\begin{enumerate}
+\item medir a umidade do solo de cada vaso e regar somente o vaso que precisa, com limites próprios por vaso;
+\item impedir o funcionamento das bombas quando o nível do reservatório está baixo;
+\item manter a irrigação funcionando sem internet e guardar a configuração após reinícios;
+\item registrar umidade, acionamentos e falhas em um servidor e apresentá-los em um painel e em um aplicativo;
+\item permitir, pelo celular, a mudança dos limites e o pedido de uma rega, sem que a nuvem possa contornar as proteções do dispositivo;
+\item estimar o consumo de água e comparar a estimativa com o volume medido.
+\end{enumerate}
+
+O restante do artigo descreve a arquitetura e os materiais (Seção~\ref{sec:metodos}), os resultados dos testes e a sua discussão (Seção~\ref{sec:resultados}) e as conclusões (Seção~\ref{sec:conclusao}). O código, as instruções de montagem e os registros dos testes estão no repositório \url{https://github.com/XMATHEUSX/microclima-iot}. Os testes de bancada descritos aqui foram feitos com o firmware na versão \cod{0.9.0+4a09e89}, em que o sufixo é o \emph{commit} do repositório do qual o firmware foi compilado.
+
+%===============================================================================
+\section{Materiais e métodos}
+\label{sec:metodos}
+%===============================================================================
+
+\subsection{Arquitetura em quatro camadas}
+
+A Figura~\ref{fig:camadas} organiza o sistema nas quatro camadas de uma arquitetura de IoT: Dispositivos, Conectividade, Plataforma e Aplicação. Os dados sobem da camada de Dispositivos até a de Aplicação; os pedidos do usuário fazem o caminho contrário.
+
+\begin{figure}[hb]
+\begin{center}
+\begin{tikzpicture}[font=\footnotesize,
+  camada/.style={draw, rounded corners=2pt, minimum width=8.1cm, minimum height=1.25cm, align=center, inner sep=3pt},
+  seta/.style={-{Stealth[length=2mm]}, thick}]
+\node[camada, fill=black!4]  (dis) {\textbf{Dispositivos}\\ESP32 com 2 sensores capacitivos, boia, módulo de relés e\\2 microbombas. Decide a rega e guarda a configuração.};
+\node[camada, above=0.75cm of dis] (con) {\textbf{Conectividade}\\Wi-Fi da casa; MQTT com QoS 1 sobre TLS (porta 8883);\\fila em arquivo no ESP32 para os períodos sem rede.};
+\node[camada, fill=black!4, above=0.75cm of con] (pla) {\textbf{Plataforma}\\Mosquitto (broker, usuários e ACL), Telegraf, InfluxDB\\(histórico) e Grafana (painel e regras de alerta).};
+\node[camada, above=0.75cm of pla] (apl) {\textbf{Aplicação}\\Aplicativo web com login: vasos, gráfico de 24 h, limites,\\``regar agora'' e notificações. Página local do ESP32.};
+\draw[seta] ([xshift=-2.2cm]dis.north) -- node[left, align=right]{telemetria\\e eventos} ([xshift=-2.2cm]con.south);
+\draw[seta] ([xshift=-2.2cm]con.north) -- ([xshift=-2.2cm]pla.south);
+\draw[seta] ([xshift=-2.2cm]pla.north) -- node[left, align=right]{consultas\\e alertas} ([xshift=-2.2cm]apl.south);
+\draw[seta, dashed] ([xshift=2.2cm]apl.south) -- node[right, align=left]{limites e\\pedido de rega} ([xshift=2.2cm]pla.north);
+\draw[seta, dashed] ([xshift=2.2cm]pla.south) -- ([xshift=2.2cm]con.north);
+\draw[seta, dashed] ([xshift=2.2cm]con.south) -- node[right, align=left]{aceite ou\\recusa local} ([xshift=2.2cm]dis.north);
+\end{tikzpicture}
+\caption{As quatro camadas do Microclima. Setas cheias: percurso dos dados. Setas tracejadas: percurso dos pedidos do usuário.}
+\label{fig:camadas}
+\end{center}
+\end{figure}
+
+Três decisões definem o projeto e justificam essa divisão:
+
+\begin{enumerate}
+\item \emph{A decisão de regar é do ESP32.} A nuvem observa e pode pedir, mas nunca liga uma bomba. Um pedido de rega leva só o número do vaso; a duração do pulso e todas as proteções ficam no firmware. Assim, a perda da rede não interrompe a irrigação e um erro no servidor não pode manter uma bomba ligada.
+\item \emph{O celular não fala com o broker.} Um \emph{backend} no servidor faz a ponte entre o aplicativo e o MQTT, para que a senha do broker não fique guardada no aparelho do usuário e para que cada pedido passe por um login.
+\item \emph{A placa não aceita conexões vindas da internet.} É ela que abre a conexão de saída para o broker. A página local de configuração só existe dentro da rede de casa, o que dispensa abrir portas no roteador.
+\end{enumerate}
+
+\subsection{Camada de Dispositivos}
+
+A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmware suporta quatro vasos; a montagem avaliada tem dois, um com tomilho (vaso~1) e um com manjericão (vaso~2), e os outros dois canais ficam desabilitados.
+
+\begin{table}[hb]
+\begin{center}
+\caption{Componentes do protótipo.}
+\label{tab:hardware}
+\begin{tabular}{p{2.3cm}p{5.2cm}}
+\hline
+Item & Usado \\ \hline
+Microcontrolador & ESP32 DevKit (ESP32-D0WDQ6), 4 MB de \emph{flash} \\
+Umidade do solo & 2 sensores capacitivos, nos GPIO 32 e 33 \\
+Bombas & 2 microbombas submersíveis de 3 a 5 V \\
+Acionamento & módulo de relés HW-316A, ativo em nível baixo (GPIO 25 e 26; alimentação do módulo chaveada pelo GPIO 27) \\
+Nível & boia do tipo \emph{reed} no GPIO 13; fio solto é lido como nível baixo \\
+Reservatório & balde com 3000 mL; reserva abaixo da boia configurada em 300 mL \\
+Alimentação & 5 V pela porta USB da placa \\
+Peças impressas & suporte do sensor e da mangueira no vaso; caixa da eletrônica \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+O sensor capacitivo entrega uma tensão que diminui quando o solo fica mais úmido. A cada 2~s o firmware toma a mediana de 15 amostras do conversor analógico-digital e a converte em umidade relativa à calibração:
+\begin{equation}
+u = 100\,\frac{V_{\mathrm{seco}} - V}{V_{\mathrm{seco}} - V_{\mathrm{molhado}}},
+\label{eq:umidade}
+\end{equation}
+em que $V$ é a tensão lida, em mV, e $V_{\mathrm{seco}}$ e $V_{\mathrm{molhado}}$ são as tensões gravadas com o sensor no ar e na água. O resultado, em \%, é limitado à faixa de 0 a 100. Leituras fora da faixa de 150 a 3150~mV são tratadas como fio solto ou curto-circuito, e o vaso deixa de ser regado até que a leitura volte a ser válida.
+
+\subsection{Controle da rega}
+
+A Figura~\ref{fig:estados} mostra a máquina de estados executada para cada vaso. Quando a umidade cai abaixo do limite seco, o vaso entra na fila; as bombas ligam uma por vez, em pulsos curtos, e depois de cada pulso o firmware espera a água se espalhar antes de medir de novo. A rega termina quando a umidade alcança o limite de recuperação, que é maior que o limite seco. A diferença entre os dois limites é a histerese que evita o liga-desliga em torno de um único valor.
+
+\begin{figure}[hb]
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize,
+  est/.style={draw, rounded corners=3pt, minimum height=0.6cm, minimum width=1.9cm, align=center},
+  seta/.style={-{Stealth[length=1.8mm]}, semithick}]
+\node[est] (oc) at (0,0) {OCIOSO};
+\node[est] (pe) at (3.1,0) {PENDENTE};
+\node[est] (re) at (6.2,0) {REGANDO};
+\node[est] (es) at (6.2,-2.2) {ESTABILIZANDO};
+\node[est] (fa) at (0,-2.2) {FALHA};
+\draw[seta] (oc) -- node[above, align=center]{abaixo do\\limite seco} (pe);
+\draw[seta] (pe) -- node[above, align=center]{vez da\\bomba} (re);
+\draw[seta] (re) -- node[right, align=left]{fim do\\pulso} (es);
+\draw[seta] (es) -- node[below right=-1pt and -2pt, align=left, pos=0.35]{ainda seco} (pe);
+\draw[seta] (es) -- node[below, align=center]{máximo de pulsos\\sem recuperar} (fa);
+\draw[seta] (fa) -- node[left, align=right]{fim da\\pausa} (oc);
+\draw[seta] (es.north west) to[bend left=8] node[above left=-2pt and 2pt, align=right, pos=0.62]{recuperou} (oc.south east);
+\end{tikzpicture}
+\caption{Máquina de estados da rega de um vaso.}
+\label{fig:estados}
+\end{center}
+\end{figure}
+
+Nos testes, o pulso foi de 2~s e a espera de estabilização, de 300~s. Os limites foram de 30~\% e 50~\% no vaso~1 e de 45~\% e 65~\% no vaso~2. A lógica de decisão é escrita em funções que não dependem do \emph{hardware}, o que permite testá-la no computador.
+
+Como uma bomba ligada por engano esvazia o reservatório ou encharca um vaso, o firmware tem proteções independentes, listadas na Tabela~\ref{tab:seguranca} da mais interna para a mais externa.
+
+\begin{table}[hb]
+\begin{center}
+\caption{Camadas de proteção do firmware.}
+\label{tab:seguranca}
+\begin{tabular}{p{2.9cm}p{4.9cm}}
+\hline
+Proteção & O que garante \\ \hline
+Bombas desligadas no início do \emph{boot} & nenhuma bomba liga ao energizar a placa \\
+Temporizador de \emph{hardware} por pulso & a saída desliga no fim do pulso mesmo que o programa trave \\
+Teto de 30 s por acionamento & nenhuma configuração permite passar disso \\
+Boia baixa & corta a bomba e impede novas regas \\
+Sensor sem leitura válida & o vaso não é regado sem medição \\
+Máximo de pulsos por ciclo & o vaso é bloqueado quando a rega não faz a umidade subir \\
+Espera de 20 s após o \emph{boot} & a primeira leitura do sensor não dispara uma rega \\
+\emph{Watchdog} na tarefa de controle & o ESP32 reinicia se o controle travar \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+O consumo de água é estimado a partir da vazão calibrada de cada bomba e do tempo em que ela ficou ligada. Com $q_i$ a vazão da bomba do vaso $i$, em mL/s, e $t_i$ o seu tempo acumulado de acionamento, em s, a água útil que resta no reservatório é
+\begin{equation}
+V_{\mathrm{util}} = V_{\mathrm{ref}} - V_{\mathrm{res}} - \sum_i q_i\,t_i ,
+\label{eq:agua}
+\end{equation}
+em que $V_{\mathrm{ref}}$ é o volume informado no abastecimento e $V_{\mathrm{res}}$ é a reserva que fica abaixo da boia. A autonomia, em dias, é a razão entre $V_{\mathrm{util}}$ e o consumo médio diário dos últimos dias completos, até o máximo de sete. Com menos de um dia completo de histórico, o sistema informa que a autonomia está indisponível, em vez de mostrar um número sem base.
+
+\subsection{Camada de Conectividade}
+
+O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311} com TLS para o broker, com usuário e senha próprios. A telemetria, os eventos e o estado são publicados em JSON com QoS~1, e cada mensagem leva o horário do dispositivo, obtido por NTP. Quando a rede ou o broker estão fora do ar, as mensagens são gravadas em arquivos na memória \emph{flash} do ESP32, em uma fila com rotação limitada a 900~KiB, e enviadas na reconexão.
+
+No sentido contrário, o dispositivo assina dois tópicos de comando: um para a mudança de limites e outro para o pedido de rega. O pedido de rega é avaliado pela tarefa de controle com o estado do instante, e a resposta informa o aceite ou o motivo da recusa. A ordem das recusas protege primeiro o equipamento: boia baixa, vaso desabilitado, sensor inválido, vaso em falha, vaso em ciclo de rega, bomba ocupada, umidade já suficiente e, por último, o intervalo mínimo de 10~min entre duas regas manuais do mesmo vaso.
+
+O firmware pode ser atualizado pela rede local (OTA, do inglês \emph{over-the-air}), a partir da página do próprio ESP32. O envio exige a senha de administrador e é recusado enquanto houver bomba ligada. O firmware novo entra em prova: se ficar 60~s em execução com sinal de vida pela rede, é confirmado; se passar 5~min sem rede ou reiniciar antes da confirmação, a placa volta sozinha ao firmware anterior. O mecanismo usa as duas partições de aplicação e o retorno automático do ESP-IDF \citep{espidf}.
+
+\subsection{Camada de Plataforma}
+
+O servidor é uma máquina virtual com os serviços em contêineres Docker. O Mosquitto \citep{light2017} recebe as mensagens na porta 8883, com TLS, usuário e senha por cliente e uma lista de controle de acesso (ACL) por tópico: o ESP32 só publica nos seus tópicos, o Telegraf só lê e conexões anônimas são recusadas. O Telegraf converte as mensagens em pontos e os grava no InfluxDB \citep{influxdb} com o horário do dispositivo, e não o da chegada, para que os dados reenviados depois de uma queda fiquem no instante correto. O Grafana \citep{grafana} apresenta um painel com 13 itens e avalia quatro regras de alerta: reservatório em nível baixo, dispositivo sem reportar há 15~min, vaso seco por 2~h e rega sem resposta.
+
+\subsection{Camada de Aplicação}
+
+O aplicativo é uma aplicação web progressiva, servida por HTTPS e protegida por login. Ele mostra o estado dos vasos, do reservatório e do dispositivo, o gráfico de umidade das últimas 24~h e as regas do dia, e permite mudar os dois limites de cada vaso e pedir uma rega. Os alertas do Grafana chegam ao celular como notificações do próprio aplicativo. A página local do ESP32 serve para a calibração dos sensores e das bombas, a configuração da rede e a atualização do firmware.
+
+\subsection{Como o sistema foi testado}
+
+Os testes foram organizados em quatro níveis, do mais barato ao mais próximo do uso real:
+
+\begin{enumerate}
+\item \emph{Testes unitários} da lógica de decisão, executados no computador: 55 casos que cobrem a conversão do sensor, a boia, a máquina de estados, a rega manual com cada motivo de recusa, a autonomia e a validação da configuração.
+\item \emph{Testes da plataforma} sem o dispositivo: regras de acesso do broker e o caminho das mensagens até o banco de dados.
+\item \emph{Testes de bancada} com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; os pedidos pelo aplicativo foram feitos pela rede de casa e pela rede móvel.
+\item \emph{Teste de 72 horas}, iniciado em 7 de dezembro às 15h08, com o sistema regando os dois vasos sem intervenção e a medição diária do volume do balde.
+\end{enumerate}
+
+Cada teste de bancada foi registrado em um arquivo de evidência no repositório, com o \emph{commit} testado, os passos, o resultado obtido e as limitações. Os números da Seção~\ref{sec:resultados} foram obtidos de três fontes: os eventos gravados no InfluxDB, as respostas da interface HTTP da própria placa e o texto da porta serial.
+
+%===============================================================================
+\section{Resultados e discussão}
+\label{sec:resultados}
+%===============================================================================
+
+\subsection{Testes unitários e da plataforma}
+
+Os 55 casos de teste unitário foram aprovados na última execução, em 7 de dezembro. Os testes da plataforma, feitos em 22 de outubro e em 12 de novembro, confirmaram que o broker recusa conexões anônimas, que cada cliente só acessa os seus tópicos e que o ESP32 real se conecta com TLS, autentica e reenvia, depois de um reinício, as mensagens guardadas na fila.
+
+\subsection{Calibração}
+
+Os dois sensores foram gravados com 2700~mV no ar e 1100~mV na água. A vazão medida foi de 22~mL/s na bomba~1 e de 44~mL/s na bomba~2. A vazão de cada bomba foi medida uma única vez; como a bomba~2 resultou no dobro da bomba~1, com bombas do mesmo modelo, esse é o valor que mais pode comprometer a estimativa de consumo.
+
+\subsection{Rega automática e proteções}
+
+A Tabela~\ref{tab:bancada} resume os testes de bancada. Com o sensor~1 em solo abaixo do limite seco, a bomba~1 ligou em pulsos de 2~s, e o ciclo terminou quando a umidade passou do limite de recuperação; a bomba~2 não ligou. Com a boia levantada, nenhuma bomba foi acionada, o pedido de rega feito pelo aplicativo foi recusado e a notificação de nível baixo chegou ao celular.
+
+\begin{table}[hb]
+\begin{center}
+\caption{Testes de bancada com a placa real, em 07/12/2026.}
+\label{tab:bancada}
+\begin{tabular}{p{2.6cm}p{5.2cm}}
+\hline
+Teste & Resultado \\ \hline
+Rega automática & bomba do vaso seco ligou em pulsos de 2 s e parou após a recuperação \\
+Bomba correta por vaso & 17 acionamentos automáticos no vaso 1 e 2 no vaso 2, cada um na bomba do próprio vaso \\
+Boia baixa & evento registrado 4 vezes; nenhum acionamento nos intervalos; rega pelo aplicativo recusada \\
+Persistência & limites, calibração, vazão e volume mantidos após os reinícios e duas trocas de firmware \\
+Rega pelo aplicativo & aceita: resposta positiva e umidade do vaso de 76 \% para 97 \%; recusada com o vaso em ciclo e com a boia baixa \\
+Limites pelo aplicativo & valores novos lidos de volta na própria placa \\
+Acesso de fora de casa & aplicativo acessível pela rede móvel; página da placa inacessível, como projetado \\
+Atualização OTA & firmware bom confirmado em 60 s; firmware sem rede desfeito em 5 min \\
+Dados insuficientes & autonomia mostrada como indisponível, com o motivo \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+A Tabela~\ref{tab:eventos} traz a contagem dos eventos gravados no banco de dados no dia dos testes. Os eventos de falha de sensor correspondem aos momentos em que os sensores foram desconectados durante a montagem, e as 74 inicializações incluem os reinícios discutidos na Seção~\ref{sec:problemas}.
+
+\begin{table}[hb]
+\begin{center}
+\caption{Eventos registrados no InfluxDB em 07/12/2026, da 0h às 15h20.}
+\label{tab:eventos}
+\begin{tabular}{lccc}
+\hline
+Evento & Vaso 1 & Vaso 2 & Geral \\ \hline
+Rega automática (pulso) & 17 & 2 & \\
+Rega manual aceita & 2 & 3 & \\
+Ciclo iniciado & 15 & 2 & \\
+Ciclo concluído & 2 & 0 & \\
+Falha de sensor & 30 & 9 & \\
+Sensor recuperado & 22 & 2 & \\
+Boia baixa & & & 4 \\
+Config. pela página local & & & 15 \\
+Config. pelo aplicativo & & & 5 \\
+Inicialização & & & 74 \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+A Figura~\ref{fig:umidade} mostra a umidade dos dois vasos e os acionamentos ao longo do dia. Cada grupo de regas é seguido de uma subida da umidade, que é o comportamento esperado. Os dois vales do vaso~1, perto das 11h e das 14h, são momentos em que o sensor foi tirado do solo durante a montagem; as regas pedidas pelo aplicativo, à tarde, foram feitas com o limite de recuperação elevado de propósito. A diferença entre ciclos iniciados e concluídos na Tabela~\ref{tab:eventos} tem a mesma origem: a maior parte dos ciclos foi interrompida por reinícios ou pela retirada do sensor, e não por falta de resposta do solo.
+
+\begin{figure*}[t]
+\begin{center}
+\includegraphics[width=0.86\textwidth]{umidade.png}
+\caption{Umidade do solo dos dois vasos (média a cada 5 min, relativa à calibração) e acionamentos das bombas em 07/12/2026. Os trechos sem linha correspondem à placa desligada ou ao sensor desconectado.}
+\label{fig:umidade}
+\end{center}
+\end{figure*}
+
+\subsection{Percurso completo dos dados e dos comandos}
+
+O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura do sensor no ESP32 apareceu no InfluxDB, no painel do Grafana e no aplicativo, cuja tela de um vaso está na Figura~\ref{fig:app}. No sentido contrário, o pedido de rega feito no celular chegou ao dispositivo, a bomba ligou e a resposta voltou ao aplicativo. Quando o pedido foi feito com o vaso em ciclo de rega ou com a boia baixa, a resposta trouxe a recusa, e a porta serial mostrou o motivo correspondente.
+
+\begin{figure}[hb]
+\begin{center}
+\includegraphics[width=8.4cm]{app-vaso.jpg}
+\caption{Aplicativo: tela de um vaso, com a umidade das últimas 24 h, os dois limites e as regas do dia.}
+\label{fig:app}
+\end{center}
+\end{figure}
+
+\begin{figure}[hb]
+\begin{center}
+\includegraphics[width=8.4cm]{app-alertas.jpg}
+\caption{Aplicativo: histórico de alertas do dia de testes, com os avisos de nível baixo e os reinícios do dispositivo.}
+\label{fig:alertas}
+\end{center}
+\end{figure}
+
+A Figura~\ref{fig:alertas} mostra o histórico de alertas do dia no aplicativo, com os avisos de nível baixo provocados no teste da boia e os reinícios do dispositivo discutidos a seguir.
+
+\subsection{Problemas encontrados}
+\label{sec:problemas}
+
+\emph{Queda de tensão.} Com a placa alimentada por uma fonte de 5~V no pino VIN, o sistema ficou estável por 1~h~44~min e depois entrou em um laço de reinícios: cerca de 2000 em 45~min, sempre no instante em que o rádio Wi-Fi liga. A porta serial mostrava a atuação do detector de subtensão do ESP32, e o campo de diagnóstico que informa o motivo do último reinício passou de energia ligada para queda de tensão. Nenhuma bomba ligou durante o laço. A alimentação passou a ser feita pela porta USB. Nessa condição houve mais uma queda, de cerca de 6~min, que só terminou com a troca do cabo USB. O cabo é a causa mais provável da segunda ocorrência; a causa da primeira não foi isolada, porque não foi feita medição de tensão com instrumento.
+
+\emph{Reinício provocado pela rede local.} Um pedido de atualização que não trouxesse um arquivo fazia o firmware ler um ponteiro nulo e reiniciar antes de conferir a senha. Qualquer aparelho da rede local podia derrubar a placa. O defeito apareceu no teste do OTA e foi corrigido.
+
+\emph{Rega logo após ligar.} A primeira leitura do sensor capacitivo depois do \emph{boot} pode indicar solo seco e disparar um pulso a cada reinício. Somado ao laço de reinícios, isso poderia esvaziar o reservatório. A rega automática passou a esperar 20~s após o \emph{boot}.
+
+\emph{Atualização que não permanecia.} Um firmware enviado por OTA durante o laço de reinícios não ficou na placa. Sem 60~s de execução, ele não era confirmado, e a placa voltava ao anterior. O mecanismo de retorno funcionou como projetado, embora nesse caso tenha dificultado o diagnóstico.
+
+\subsection{Teste de 72 horas}
+
+O teste de 72 horas começou em 7 de dezembro às 15h08, com a água útil estimada pela Equação~(\ref{eq:agua}) em 1842~mL, isto é, 3000~mL informados, menos 300~mL de reserva e 858~mL consumidos nos testes do dia. Essa estimativa já parte com um erro conhecido: 15 acionamentos ocorreram antes de a vazão ser gravada e não entraram na conta, de modo que o volume real no balde é menor que o estimado.
+
+Quando este artigo foi escrito, o teste estava nas primeiras horas, e por isso não há aqui resultado de autonomia nem a comparação entre o volume estimado e o medido. O teste também inclui uma interrupção de internet de 1~h, para observar a rega sem rede e o reenvio dos dados. O resultado será apresentado na demonstração do projeto e registrado no repositório.
+
+\subsection{Limitações}
+
+As seguintes limitações valem para os resultados apresentados:
+
+\begin{itemize}
+\item a umidade é relativa à calibração, e não a umidade volumétrica do solo;
+\item a autonomia depende da vazão calibrada, medida uma vez por bomba, e a boia só distingue nível normal de nível baixo;
+\item a montagem tem dois vasos; os quatro canais só foram exercitados nos testes unitários;
+\item o funcionamento sem internet por período longo e o bloqueio de um vaso que não responde à rega estão cobertos por teste unitário, mas não foram provocados na bancada;
+\item o corte da bomba pela boia durante um pulso não foi medido, só o bloqueio antes da rega;
+\item sem relógio de tempo real, a placa fica sem a hora certa se reiniciar sem internet;
+\item a causa da queda de tensão na fonte não foi identificada, e os testes de bomba valem para a alimentação por USB;
+\item a senha da página local trafega sem criptografia na rede de casa, e a imagem do firmware não é assinada;
+\item nenhuma afirmação de economia de água ou de benefício para as plantas é feita.
+\end{itemize}
+
+%===============================================================================
+\section{Conclusão}
+\label{sec:conclusao}
+%===============================================================================
+
+O protótipo atende aos objetivos que já puderam ser testados: rega somente o vaso que precisa, com limites próprios; respeita a boia; guarda a configuração; entrega os dados ao servidor, ao painel e ao aplicativo; e aceita pedidos de fora sem abrir mão das proteções locais. O sexto objetivo, a comparação entre o consumo estimado e o medido, depende do teste de 72 horas, ainda em andamento, e o funcionamento prolongado sem internet foi verificado apenas por teste unitário.
+
+Manter a decisão de regar no ESP32 foi a escolha que mais pesou na prática. Em um dia de testes com dezenas de reinícios, duas trocas de firmware e uma falha de alimentação, nenhuma bomba ficou ligada além do pulso configurado, e a nuvem pôde ficar indisponível para a placa sem consequência para os vasos. O custo dessa escolha é um firmware maior, com a configuração e a fila de mensagens guardadas no dispositivo.
+
+Os testes cumpriram o seu papel ao encontrar defeitos reais: um reinício que podia ser provocado pela rede local e uma rega indevida ao ligar, ambos corrigidos. Também mostraram que a alimentação é o ponto mais frágil da montagem.
+
+Para a continuidade do trabalho, os passos previstos são: medir a tensão de alimentação com instrumento e dimensionar a fonte e o capacitor de desacoplamento; repetir a medição de vazão das bombas; instalar o relógio de tempo real; ampliar a montagem para os quatro canais; e substituir a boia por um sensor de nível contínuo, para que a autonomia deixe de depender só da estimativa. Na manutenção, o usuário precisa reabastecer o balde, informar o volume e refazer a calibração dos sensores quando trocar o substrato.
+
+\begin{thebibliography}{xx}
+
+\bibitem[Atzori et~al.(2010)]{atzori2010}
+Atzori, L., Iera, A., and Morabito, G. (2010).
+\newblock The Internet of Things: A survey.
+\newblock {\em Computer Networks}, 54(15), 2787--2805.
+
+\bibitem[Banks and Gupta(2014)]{mqtt311}
+Banks, A. and Gupta, R. (eds.) (2014).
+\newblock {\em MQTT Version 3.1.1}.
+\newblock OASIS Standard. \url{http://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html}.
+
+\bibitem[Espressif Systems(2026)]{espidf}
+Espressif Systems (2026).
+\newblock {\em ESP-IDF Programming Guide: Over the air updates (OTA)}.
+\newblock \url{https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html}. Acesso em 7 dez. 2026.
+
+\bibitem[Grafana Labs(2026)]{grafana}
+Grafana Labs (2026).
+\newblock {\em Grafana documentation}.
+\newblock \url{https://grafana.com/docs/grafana/latest/}. Acesso em 7 dez. 2026.
+
+\bibitem[InfluxData(2026)]{influxdb}
+InfluxData (2026).
+\newblock {\em InfluxDB OSS v2 documentation}.
+\newblock \url{https://docs.influxdata.com/influxdb/v2/}. Acesso em 7 dez. 2026.
+
+\bibitem[Light(2017)]{light2017}
+Light, R.~A. (2017).
+\newblock Mosquitto: server and client implementation of the MQTT protocol.
+\newblock {\em Journal of Open Source Software}, 2(13), 265.
+
+\end{thebibliography}
+
+\end{document}
