@@ -271,7 +271,7 @@ function renderStatus() {
   $('au-hoje').textContent = fmt(a.consumo_hoje_ml, ' mL');
   $('au-hist').textContent = `${a.dias_historico} (mín. ${a.dias_minimos})`;
   $('au-ref').textContent = fmt(a.volume_referencia_ml, ' mL');
-  $('rodape').textContent = `firmware ${s.firmware}${s.compilado ? ' (' + s.compilado + ')' : ''} · ${s.num_vasos} vaso(s) · uptime ${Math.floor(s.uptime_s / 60)} min · ` +
+  $('rodape').textContent = `firmware ${s.firmware}${s.compilado ? ' (' + s.compilado + ')' : ''} · ${s.num_vasos} vaso(s) · uptime ${Math.floor(s.uptime_s / 60)} min · último reinício: ${s.reinicio || '—'} · ` +
     `fila offline ${(s.fila.bytes_pendentes / 1024).toFixed(1)} KiB (${s.fila.mensagens_descartadas} descartadas) · ` +
     `RTC ${s.relogio.rtc_presente ? 'presente' : 'ausente'} · NTP ${s.relogio.ntp_sincronizado ? 'ok' : 'não sincronizado'} · ` +
     `IP ${s.rede.ip}` + (s.rede.ap_ativo ? ' · ponto de acesso ativo' : '');

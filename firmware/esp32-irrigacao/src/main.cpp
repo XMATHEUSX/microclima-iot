@@ -9,6 +9,7 @@
 #include <Arduino.h>
 #include <LittleFS.h>
 #include "app_state.h"
+#include "diag/reinicio.h"
 #include "config.h"
 #include "irrigation/bombas.h"
 #include "irrigation/controle.h"
@@ -28,7 +29,7 @@ void setup() {
 
     Serial.begin(115200);
     delay(50);
-    Serial.printf("\n[microclima] firmware %s, %u vaso(s)\n", MC_FIRMWARE_VERSAO, (unsigned)NUM_VASOS);
+    Serial.printf("\n[microclima] firmware %s, %u vaso(s), reinicio: %s\n", MC_FIRMWARE_VERSAO, (unsigned)NUM_VASOS, motivo_reinicio());
     pinMode(PINO_LED, OUTPUT);
 
     iniciar_estado();
