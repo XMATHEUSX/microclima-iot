@@ -32,18 +32,18 @@ Disciplina IC47CP, Internet das Coisas, Prof. Dr. Fábio Favarim}
 \renewcommand{\abstractname}{{\bf Abstract:~}}
 \begin{abstract}
 This paper describes Microclima, an Internet of Things prototype that waters potted plants automatically. An ESP32 reads one capacitive soil moisture sensor per pot and a float switch in the water reservoir, and drives one small pump per pot through a relay module. The watering decision is taken on the device by a state machine with hysteresis and several safety layers, so irrigation continues when the internet is down. Telemetry and events are published over MQTT with TLS to a server running Mosquitto, Telegraf, InfluxDB and Grafana. A web application lets the user follow the pots, change the moisture limits and request a watering, which the device accepts or refuses according to its state at that moment. Bench tests with two pots, carried out on 7 December 2026, confirmed automatic watering of the correct pot, blocking of the pumps by the float switch, configuration persistence across reboots, remote commands with their refusals, alerts on the phone and over-the-air firmware update with automatic rollback. The tests also exposed two firmware defects, which were fixed, and a supply voltage problem whose cause was only partly identified. A 72-hour test that compares estimated and measured water consumption was still running when this paper was written.
-\end{abstract}
 
 \selectlanguage{brazil}
 {\noindent \bf Resumo}: Este artigo descreve o Microclima, um protótipo de Internet das Coisas que rega vasos de plantas automaticamente. Um ESP32 lê um sensor capacitivo de umidade do solo por vaso e uma boia no reservatório, e aciona uma microbomba por vaso por meio de um módulo de relés. A decisão de regar é tomada no próprio dispositivo, por uma máquina de estados com histerese e várias camadas de segurança, de modo que a irrigação continua quando a internet cai. A telemetria e os eventos são publicados por MQTT com TLS em um servidor com Mosquitto, Telegraf, InfluxDB e Grafana. Um aplicativo web permite acompanhar os vasos, mudar os limites de umidade e pedir uma rega, que o dispositivo aceita ou recusa conforme o seu estado no momento. Testes de bancada com dois vasos, feitos em 7 de dezembro de 2026, comprovaram a rega automática do vaso correto, o bloqueio das bombas pela boia, a permanência da configuração após reinícios, os comandos remotos com as suas recusas, os alertas no celular e a atualização do firmware pela rede com retorno automático. Os testes também revelaram dois defeitos do firmware, que foram corrigidos, e um problema de tensão de alimentação cuja causa foi identificada só em parte. Um teste de 72 horas, que compara o consumo de água estimado com o medido, ainda estava em andamento quando este artigo foi escrito.
+\end{abstract}
 
 \selectlanguage{english}
 \begin{keyword}
 Internet of Things; automatic irrigation; ESP32; MQTT; soil moisture; embedded systems; fault tolerance.
-\end{keyword}
 
 \selectlanguage{brazil}
 {\noindent\it Palavras-chaves:} Internet das Coisas; irrigação automática; ESP32; MQTT; umidade do solo; sistemas embarcados; tolerância a falhas.
+\end{keyword}
 
 \end{frontmatter}
 
