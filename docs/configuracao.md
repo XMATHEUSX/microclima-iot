@@ -2,7 +2,7 @@
 
 Como colocar o ESP32 na rede, o que cada parâmetro faz, como a validação funciona e como usar a API por scripts.
 
-**Nesta página:** [Primeiro acesso](#primeiro-acesso) · [Parâmetros por vaso](#parâmetros-por-vaso) · [Parâmetros gerais](#parâmetros-gerais) · [Validação](#validação) · [Reservatório e autonomia](#reservatório-e-autonomia) · [API](#api-para-scripts) · [Configuração remota](#configuração-remota-mqtt) · [Onde fica gravado](#onde-cada-coisa-fica-gravada)
+**Nesta página:** [Primeiro acesso](#primeiro-acesso) · [Parâmetros por vaso](#parâmetros-por-vaso) · [Parâmetros gerais](#parâmetros-gerais) · [Validação](#validação) · [Reservatório e autonomia](#reservatório-e-autonomia) · [API](#api-para-scripts) · [Configuração remota](#configuração-remota-mqtt) · [Atualização do firmware](#atualização-do-firmware-ota) · [Onde fica gravado](#onde-cada-coisa-fica-gravada)
 
 ## Primeiro acesso
 
@@ -178,6 +178,35 @@ O script precisa dos clientes do Mosquitto (`brew install mosquitto` ou `apt ins
 Para funcionar, três coisas precisam estar no lugar: firmware gravado com `-DMC_COMANDO_REMOTO=1` (padrão do `platformio.ini`), ACL do broker com o usuário `operador` e a linha de leitura de `comando/config` para o dispositivo, e `MQTT_OPERADOR_SENHA` preenchida no `.env` do servidor antes de rodar `criar-usuarios-mqtt.sh`. Para desligar o recurso, basta uma delas: compile com `MC_COMANDO_REMOTO=0` ou deixe `MQTT_OPERADOR_SENHA` vazia.
 
 Formato das mensagens e regras do firmware: [topicos-mqtt.md](topicos-mqtt.md#comando-remoto-comandoconfig-e-comandoresposta).
+
+## Atualização do firmware (OTA)
+
+A seção "Atualizar firmware" da página envia o `firmware.bin` para `POST /api/ota`, pela rede local, sem cabo. A configuração na NVS não é tocada. O sistema de arquivos (a própria página) não é atualizado por aqui: mudanças em `data/` ainda pedem `uploadfs` pelo USB.
+
+Quem troca o firmware controla as bombas, então esta rota é a mais restrita da página. Ela recusa o envio quando:
+
+| Condição | Resposta |
+|---|---|
+| Senha de admin errada ou ausente | 401 |
+| A senha ainda é a de fábrica | 403 |
+| O pedido não vem da página (sem `X-Requested-With`) | 403 |
+| Há bomba ligada ou teste de bomba em andamento | 409 |
+| A imagem chegou incompleta ou inválida | 500, e a placa segue no firmware atual |
+
+Depois de gravado, o firmware novo fica **em prova**. Ele só é mantido se ficar 60 s sem reiniciar e der um sinal de vida pela rede (atender `/api/status` ou conectar no MQTT) em até 5 minutos. Se travar, reiniciar ou não aparecer na rede, o bootloader volta sozinho para o firmware anterior.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Atual
+    Atual --> Gravando: POST /api/ota aceito
+    Gravando --> Atual: envio cortado ou imagem inválida
+    Gravando --> EmProva: imagem inteira, reinicia
+    EmProva --> Confirmado: 60 s de pé e sinal de vida pela rede
+    EmProva --> Atual: reiniciou antes de confirmar, ou 5 min sem rede
+    Confirmado --> [*]
+```
+
+Limites conhecidos: a senha trafega em HTTP simples na rede local, e a imagem não é assinada. O retorno automático cobre firmware que trava ou perde a rede; não cobre um firmware que conecta normalmente mas rega errado. Gravação pelo USB não passa pela prova.
 
 ## Onde cada coisa fica gravada
 

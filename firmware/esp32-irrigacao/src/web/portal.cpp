@@ -6,6 +6,7 @@
 #include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <esp_ota_ops.h>
 #include <cmath>
 #include <limits>
 #include <type_traits>
@@ -28,6 +29,8 @@ bool s_reiniciar = false;
 uint32_t s_reiniciar_em = 0;
 bool s_ota_autorizado = false;
 String s_ota_erro;
+bool s_ota_em_prova = false;    // firmware recém-chegado por OTA, ainda não confirmado
+bool s_ota_sinal_de_vida = false;  // a página foi atendida ou o MQTT conectou neste boot
 
 // Política de acesso: qualquer pessoa na rede local pode ABRIR a página e LER
 // estado, leituras e configuração (as rotas GET não exigem senha e não devolvem
@@ -90,6 +93,7 @@ void h_index() {
 }
 
 void h_status() {
+    s_ota_sinal_de_vida = true;
     Estado c;
     {
         Trava t;
@@ -469,6 +473,46 @@ void h_ota_fim() {
     s_reiniciar_em = millis() + 2000;
 }
 
+// ----------------------------------------------------------------------------
+// Retorno automático depois do OTA. O bootloader marca o firmware recém-gravado
+// como "em prova" e só o mantém se o próprio firmware confirmar que está bem.
+// Aqui a prova é: ficar OTA_PROVA_MINIMO_MS de pé sem reiniciar E dar um sinal
+// de vida pela rede (atender /api/status ou conectar no MQTT), que é o caminho
+// por onde se enviaria uma correção. Sem isso em OTA_PROVA_PRAZO_MS, ou se a
+// placa reiniciar antes de confirmar (travamento, watchdog, brownout), o
+// bootloader volta para o firmware anterior. Gravação pelo USB não entra em
+// prova: quem grava pelo cabo está ao lado da placa.
+constexpr uint32_t OTA_PROVA_MINIMO_MS = 60UL * 1000UL;
+constexpr uint32_t OTA_PROVA_PRAZO_MS = 5UL * 60UL * 1000UL;
+
+void ota_iniciar_prova() {
+    esp_ota_img_states_t estado;
+    const esp_partition_t* atual = esp_ota_get_running_partition();
+    s_ota_em_prova = atual != nullptr && esp_ota_get_state_partition(atual, &estado) == ESP_OK &&
+                     estado == ESP_OTA_IMG_PENDING_VERIFY;
+    if (s_ota_em_prova) Serial.println(F("[ota] firmware novo em prova: confirma em ate 5 min ou volta ao anterior"));
+}
+
+void ota_manter_prova() {
+    if (!s_ota_em_prova) return;
+    const uint32_t agora = millis();
+    if (!s_ota_sinal_de_vida) {
+        Trava t;
+        s_ota_sinal_de_vida = g_estado.mqtt_ok;
+    }
+    if (s_ota_sinal_de_vida && agora >= OTA_PROVA_MINIMO_MS) {
+        s_ota_em_prova = false;
+        esp_ota_mark_app_valid_cancel_rollback();
+        Serial.println(F("[ota] firmware novo confirmado"));
+    } else if (agora >= OTA_PROVA_PRAZO_MS) {
+        Serial.println(F("[ota] sem sinal de vida pela rede: voltando ao firmware anterior"));
+        bombas::desligar_todas();
+        delay(100);
+        esp_ota_mark_app_invalid_rollback_and_reboot();  // só retorna se não houver firmware anterior
+        s_ota_em_prova = false;
+    }
+}
+
 }  // namespace
 
 void iniciar(ConfigRede& rede) {
@@ -487,10 +531,12 @@ void iniciar(ConfigRede& rede) {
     s_srv.on("/api/ota", HTTP_POST, h_ota_fim, h_ota_upload);
     s_srv.onNotFound([] { s_srv.send(404, "text/plain", "nao encontrado"); });
     s_srv.begin();
+    ota_iniciar_prova();
 }
 
 void manter() {
     s_srv.handleClient();
+    ota_manter_prova();
     if (s_reiniciar && (int32_t)(millis() - s_reiniciar_em) >= 0) {
         Serial.println(F("[portal] reiniciando para aplicar a configuracao de rede"));
         delay(100);
@@ -500,3 +546,7 @@ void manter() {
 
 }  // namespace portal
 }  // namespace mc
+
+// O Arduino confirma o firmware novo logo no início do boot, antes de qualquer
+// teste. Devolver true aqui deixa essa decisão para ota_manter_prova().
+extern "C" bool verifyRollbackLater() { return true; }
