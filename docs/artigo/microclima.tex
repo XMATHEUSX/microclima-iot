@@ -108,7 +108,44 @@ Três decisões definem o projeto e justificam essa divisão:
 
 \subsection{Camada de Dispositivos}
 
-A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmware suporta quatro vasos; a montagem avaliada tem dois, um com tomilho (vaso~1) e um com manjericão (vaso~2), e os outros dois canais ficam desabilitados.
+A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmware suporta quatro vasos; a montagem avaliada tem dois, um com tomilho (vaso~1) e um com manjericão (vaso~2), e os outros dois canais ficam desabilitados. A Figura~\ref{fig:ligacoes} mostra as ligações dessa montagem, e a Figura~\ref{fig:cabeca} mostra a cabeça modular, a peça impressa que se encaixa na borda do vaso e segura o sensor e a saída de água.
+
+\begin{figure}[hb]
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize,
+  bl/.style={draw, rounded corners=2pt, minimum height=0.55cm, minimum width=1.75cm, align=center, inner sep=2pt},
+  fio/.style={semithick}]
+\node[draw, rounded corners=2pt, minimum width=2.5cm, minimum height=4.6cm, fill=black!4] (esp) at (0,0) {};
+\node[font=\scriptsize\bfseries] at (0,2.05) {ESP32};
+\node[bl] (s1) at (-3.0,1.4) {Sensor 1};
+\node[bl] (s2) at (-3.0,0.6) {Sensor 2};
+\node[bl] (bo) at (-3.0,-0.4) {Boia};
+\node[bl] (usb) at (-3.0,-1.6) {USB 5 V};
+\node[bl, minimum height=2.6cm, minimum width=1.5cm] (rel) at (2.75,0.5) {Relés\\HW-316A};
+\node[bl, minimum width=1.2cm] (b1) at (2.75,-1.45) {Bomba 1};
+\node[bl, minimum width=1.2cm] (b2) at (2.75,-2.15) {Bomba 2};
+\draw[fio] (s1.east) -- (-1.25,1.4) node[right, inner sep=1pt] {GPIO 32};
+\draw[fio] (s2.east) -- (-1.25,0.6) node[right, inner sep=1pt] {GPIO 33};
+\draw[fio] (bo.east) -- (-1.25,-0.4) node[right, inner sep=1pt] {GPIO 13};
+\draw[fio] (usb.east) -- (-1.25,-1.6) node[right, inner sep=1pt] {USB};
+\draw[fio] (1.25,1.4) node[left, inner sep=1pt] {GPIO 25} -- node[above, inner sep=1pt] {IN1} (2.0,1.4);
+\draw[fio] (1.25,0.6) node[left, inner sep=1pt] {GPIO 26} -- node[above, inner sep=1pt] {IN2} (2.0,0.6);
+\draw[fio] (1.25,-0.4) node[left, inner sep=1pt] {GPIO 27} -- node[above, inner sep=1pt] {VCC} (2.0,-0.4);
+\draw[fio] (3.5,0.9) -- (3.95,0.9) |- (b1.east);
+\draw[fio] (3.5,0.1) -- (4.15,0.1) |- (b2.east);
+\end{tikzpicture}
+\caption{Ligações da montagem avaliada. O GPIO 27 chaveia a alimentação do módulo de relés, e cada relé comuta a alimentação de uma bomba.}
+\label{fig:ligacoes}
+\end{center}
+\end{figure}
+
+\begin{figure}[hb]
+\begin{center}
+\includegraphics[width=8.4cm]{cabeca-modular.png}
+\caption{Cabeça modular do vaso em vista isométrica, de perfil e de topo.}
+\label{fig:cabeca}
+\end{center}
+\end{figure}
 
 \begin{table}[hb]
 \begin{center}
