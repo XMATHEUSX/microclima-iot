@@ -272,7 +272,7 @@ Medições diárias, a preencher:
 
 | Dia | Data e hora | Volume medido (mL) | Volume estimado (mL) | Erro (%) | Autonomia exibida (dias) | Observações |
 |---|---|---|---|---|---|---|
-| 0 | 07/12 15:08 | *a medir* | 2142 | | indisponível | estimado = 3000 mL informados menos 858 mL consumidos; 15 acionamentos anteriores à vazão não entram na conta |
+| 0 | 07/12 15:08 | não medido | 2142 | | indisponível | ponto de partida adotado: 3000 mL informados menos 858 mL consumidos, sem medição no balde; 15 acionamentos anteriores à vazão não entram na conta |
 | 1 | 08/12 | | | | | |
 | 2 | 09/12 | | | | | |
 | 3 | 10/12 | | | | | |
