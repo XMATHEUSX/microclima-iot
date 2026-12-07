@@ -33,6 +33,7 @@ flowchart TD
 | [app-clima.md](app-clima.md) | quem usa ou instala o app do celular | Arquitetura do PWA e do backend, telas, regar agora, segurança, API, instalação e notificações |
 | [cronograma.md](cronograma.md) | equipe e avaliadores | Semanas, marcos, riscos e o plano caso os componentes atrasem |
 | [pendencias.md](pendencias.md) | equipe | Lista exata do que falta: hardware, testes, documentação, servidor; cada item com dependência e semana |
+| [relatorio-final.md](relatorio-final.md) | avaliadores | Relatório final: objetivos, arquitetura, testes com resultados, capturas, problemas encontrados, limitações e o teste de 72 h |
 | [handoff.md](handoff.md) | referência | Especificação original: objetivo, escopo, critérios de sucesso |
 | [../hardware/ligacoes.md](../hardware/ligacoes.md) | quem monta a bancada | Esquema de ligações, opções de driver, boia à prova de falha, checklist |
 | [../hardware/lista-componentes.md](../hardware/lista-componentes.md) | quem compra | Eletrônica, hidráulica, ferramentas, consumo |
