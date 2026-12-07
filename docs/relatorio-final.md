@@ -4,9 +4,9 @@
 
 | | |
 |---|---|
-| Disciplina | Internet das Coisas · Engenharia de Computação · UTFPR Pato Branco |
+| Disciplina | Internet das Coisas (IC47CP) · Engenharia de Computação · UTFPR Pato Branco |
 | Autor | Matheus Xavier |
-| Professor | *a preencher* |
+| Professor | Prof. Dr. Fábio Favarim |
 | Data da demonstração | 10/12/2026 |
 | Repositório | <https://github.com/XMATHEUSX/microclima-iot> |
 | Versão do firmware na placa | `0.9.0+4a09e89` |
@@ -321,7 +321,7 @@ Os testes também encontraram defeitos reais, o que é o papel deles: um reiníc
 
 | Item | Quando |
 |---|---|
-| Nome do professor e formato exigido pela disciplina | antes da entrega |
+| Formato exigido pela disciplina (não está na página; confirmar com o professor) | antes da entrega |
 | Tabela de medições do T13 e discussão do erro | 08 a 10/12 |
 | Resultado da queda de internet de 1 hora (T7 e T8) | durante o T13 |
 | Autonomia exibida, depois de 1 dia de histórico | a partir de 08/12 |
