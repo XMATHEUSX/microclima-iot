@@ -354,12 +354,12 @@ Inicialização & & & 74 \\ \hline
 \end{center}
 \end{table}
 
-A Figura~\ref{fig:umidade} mostra a umidade dos dois vasos e os acionamentos ao longo do dia. Cada grupo de regas é seguido de uma subida da umidade. Os dois vales do vaso~1, perto das 11h e das 14h, são momentos em que o sensor foi tirado do solo durante a montagem; as regas pedidas pelo aplicativo, à tarde, foram feitas com o limite de recuperação elevado de propósito. Pelo mesmo motivo, a diferença entre ciclos iniciados e concluídos na Tabela~\ref{tab:eventos} não permite concluir sobre a resposta do solo.
+A Figura~\ref{fig:umidade} é uma captura do painel do Grafana, com a umidade dos dois vasos e os acionamentos ao longo do dia. Cada grupo de regas é seguido de uma subida da umidade. Os dois vales do vaso~1, perto das 11h e das 14h, são momentos em que o sensor foi tirado do solo durante a montagem; as regas pedidas pelo aplicativo, à tarde, foram feitas com o limite de recuperação elevado de propósito. Pelo mesmo motivo, a diferença entre ciclos iniciados e concluídos na Tabela~\ref{tab:eventos} não permite concluir sobre a resposta do solo.
 
 \begin{figure*}[t]
 \begin{center}
-\includegraphics[width=0.86\textwidth]{umidade.png}
-\caption{Umidade do solo dos dois vasos (média a cada 5 min, relativa à calibração) e acionamentos das bombas em 07/12/2026. Os trechos sem linha correspondem à placa desligada ou ao sensor desconectado.}
+\includegraphics[width=0.98\textwidth]{grafana.jpg}
+\caption{Painel do Grafana com os dados de 07/12/2026, da 0h às 19h: estado do sistema e umidade do solo dos dois vasos, relativa à calibração. As linhas tracejadas verticais marcam os acionamentos das bombas, e as horizontais, o limite seco de cada vaso.}
 \label{fig:umidade}
 \end{center}
 \end{figure*}
