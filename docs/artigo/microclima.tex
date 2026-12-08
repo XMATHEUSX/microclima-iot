@@ -79,7 +79,7 @@ O código, as instruções de montagem e os registros dos testes estão no repos
 
 A Figura~\ref{fig:camadas} organiza o sistema nas quatro camadas de uma arquitetura de IoT: Dispositivos, Conectividade, Plataforma e Aplicação. Os dados sobem da camada de Dispositivos até a de Aplicação; os pedidos do usuário fazem o caminho contrário.
 
-\begin{figure}[hb]
+\begin{figure}[tb]
 \begin{center}
 \begin{tikzpicture}[font=\footnotesize,
   camada/.style={draw, rounded corners=2pt, minimum width=8.1cm, minimum height=1.25cm, align=center, inner sep=3pt},
@@ -112,7 +112,7 @@ O projeto parte de três decisões, que explicam essa divisão:
 
 A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmware suporta quatro vasos; a montagem avaliada tem dois, um com tomilho (vaso~1) e um com manjericão (vaso~2), e os outros dois canais ficam desabilitados. A Figura~\ref{fig:ligacoes} mostra as ligações dessa montagem, e a Figura~\ref{fig:cabeca} mostra a cabeça modular, a peça impressa que se encaixa na borda do vaso e segura o sensor e a saída de água.
 
-\begin{figure}[hb]
+\begin{figure}[tb]
 \begin{center}
 \begin{tikzpicture}[font=\scriptsize,
   bl/.style={draw, rounded corners=2pt, minimum height=0.55cm, minimum width=1.75cm, align=center, inner sep=2pt},
@@ -143,7 +143,7 @@ A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmwar
 \end{center}
 \end{figure}
 
-\begin{figure}[hb]
+\begin{figure}[tb]
 \begin{center}
 \includegraphics[width=7.0cm]{cabeca-modular.png}
 \caption{Cabeça modular do vaso em vista isométrica, de perfil e de topo.}
@@ -151,7 +151,7 @@ A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmwar
 \end{center}
 \end{figure}
 
-\begin{table}[hb]
+\begin{table}[tb]
 \begin{center}
 \caption{Componentes do protótipo.}
 \label{tab:hardware}
@@ -183,7 +183,7 @@ em que $V$ é a tensão lida, em mV, e $V_{\mathrm{seco}}$ e $V_{\mathrm{molhado
 
 A Figura~\ref{fig:estados} mostra a máquina de estados executada para cada vaso. Quando a umidade cai abaixo do limite seco, o vaso entra na fila; as bombas ligam uma por vez, em pulsos curtos, e depois de cada pulso o firmware espera a água se espalhar antes de medir de novo. A rega termina quando a umidade alcança o limite de recuperação, que é maior que o limite seco. A diferença entre os dois limites é a histerese que evita o liga-desliga em torno de um único valor.
 
-\begin{figure}[hb]
+\begin{figure}[tb]
 \begin{center}
 \begin{tikzpicture}[font=\scriptsize,
   est/.style={draw, rounded corners=3pt, minimum height=0.6cm, minimum width=1.6cm, align=center},
@@ -211,7 +211,7 @@ Nos testes, o pulso foi de 2~s no vaso~1 e de 1,5~s no vaso~2, cuja bomba tem o 
 
 Uma bomba ligada por engano esvazia o reservatório ou encharca um vaso. Por isso o firmware tem proteções independentes entre si, listadas na Tabela~\ref{tab:seguranca} da mais interna para a mais externa.
 
-\begin{table}[hb]
+\begin{table}[tb]
 \begin{center}
 \caption{Camadas de proteção do firmware.}
 \label{tab:seguranca}
@@ -266,6 +266,17 @@ O servidor é uma máquina virtual com os serviços em contêineres Docker. O Mo
 
 O aplicativo é uma aplicação web progressiva, servida por HTTPS e protegida por login. Ele mostra o estado dos vasos, do reservatório e do dispositivo, o gráfico de umidade das últimas 24~h e as regas do dia, e permite mudar os dois limites de cada vaso e pedir uma rega. Os alertas do Grafana chegam ao celular como notificações do próprio aplicativo. A página local do ESP32 serve para a calibração dos sensores e das bombas, a configuração da rede e a atualização do firmware.
 
+\begin{figure*}[t]
+\begin{center}
+\includegraphics[height=4.7cm]{foto-conjunto.jpg}\hfill
+\includegraphics[height=4.7cm]{foto-caixa.jpg}\hfill
+\includegraphics[height=4.7cm]{foto-vaso.jpg}\hfill
+\includegraphics[height=4.7cm]{foto-reservatorio.jpg}
+\caption{Protótipo montado. Da esquerda para a direita: o conjunto, com os vasos de manjericão e de tomilho, o reservatório e a caixa da eletrônica aberta; a caixa vista de cima, com o ESP32, a protoboard e o módulo de relés; a cabeça modular no vaso de manjericão, com o sensor e a saída de água; as duas bombas dentro do reservatório, com a boia no centro do fundo.}
+\label{fig:fotos}
+\end{center}
+\end{figure*}
+
 \subsection{Como o sistema foi testado}
 
 Os testes foram feitos em quatro níveis, do mais simples de executar ao mais próximo do uso real:
@@ -284,34 +295,7 @@ Cada teste de bancada foi registrado em um arquivo de evidência no repositório
 \label{sec:resultados}
 %===============================================================================
 
-\subsection{Protótipo construído}
-
-A Figura~\ref{fig:fotos} mostra o protótipo montado. Os dois vasos recebem a cabeça modular, que segura o sensor e a saída de água. As duas bombas e a boia ficam dentro do reservatório, e a caixa impressa abriga o ESP32, a protoboard e o módulo de relés.
-
-\begin{figure*}[t]
-\begin{center}
-\includegraphics[height=4.7cm]{foto-conjunto.jpg}\hfill
-\includegraphics[height=4.7cm]{foto-caixa.jpg}\hfill
-\includegraphics[height=4.7cm]{foto-vaso.jpg}\hfill
-\includegraphics[height=4.7cm]{foto-reservatorio.jpg}
-\caption{Protótipo montado. Da esquerda para a direita: o conjunto, com os vasos de manjericão e de tomilho, o reservatório e a caixa da eletrônica aberta; a caixa vista de cima, com o ESP32, a protoboard e o módulo de relés; a cabeça modular no vaso de manjericão, com o sensor e a saída de água; as duas bombas dentro do reservatório, com a boia no centro do fundo.}
-\label{fig:fotos}
-\end{center}
-\end{figure*}
-
-\subsection{Testes unitários e da plataforma}
-
-Os 55 casos de teste unitário foram aprovados na última execução, em 7 de dezembro. Os testes da plataforma, feitos em 22 de outubro e em 12 de novembro, confirmaram que o broker recusa conexões anônimas, que cada cliente só acessa os seus tópicos e que o ESP32 real se conecta com TLS, autentica e reenvia, depois de um reinício, as mensagens guardadas na fila.
-
-\subsection{Calibração}
-
-Os dois sensores foram gravados com 2700~mV no ar e 1100~mV na água. A vazão medida foi de 22~mL/s na bomba~1 e de 44~mL/s na bomba~2. A vazão de cada bomba foi medida uma única vez; como a bomba~2 resultou no dobro da bomba~1, com bombas do mesmo modelo, a vazão é o valor que mais pode comprometer a estimativa de consumo, e a medição precisa ser repetida.
-
-\subsection{Rega automática e proteções}
-
-A Tabela~\ref{tab:bancada} resume os testes de bancada. No teste da boia, além do bloqueio das bombas, a notificação de nível baixo chegou ao tablet em que o aplicativo estava instalado.
-
-\begin{table}[hb]
+\begin{table}[tb]
 \begin{center}
 \caption{Testes de bancada com a placa real, em 07/12/2026.}
 \label{tab:bancada}
@@ -331,9 +315,7 @@ Dados insuficientes & autonomia mostrada como indisponível, com o motivo \\ \hl
 \end{center}
 \end{table}
 
-A Tabela~\ref{tab:eventos} traz a contagem dos eventos gravados no banco de dados no dia dos testes. Os eventos de falha de sensor correspondem aos momentos em que os sensores foram desconectados durante a montagem, e as 74 inicializações incluem os reinícios discutidos na Seção~\ref{sec:problemas}.
-
-\begin{table}[hb]
+\begin{table}[tb]
 \begin{center}
 \caption{Eventos registrados no InfluxDB em 07/12/2026, da 0h às 15h20.}
 \label{tab:eventos}
@@ -354,6 +336,24 @@ Inicialização & & & 74 \\ \hline
 \end{center}
 \end{table}
 
+\subsection{Protótipo construído}
+
+A Figura~\ref{fig:fotos} mostra o protótipo montado. Os dois vasos recebem a cabeça modular, que segura o sensor e a saída de água. As duas bombas e a boia ficam dentro do reservatório, e a caixa impressa abriga o ESP32, a protoboard e o módulo de relés.
+
+\subsection{Testes unitários e da plataforma}
+
+Os 55 casos de teste unitário foram aprovados na última execução, em 7 de dezembro. Os testes da plataforma, feitos em 22 de outubro e em 12 de novembro, confirmaram que o broker recusa conexões anônimas, que cada cliente só acessa os seus tópicos e que o ESP32 real se conecta com TLS, autentica e reenvia, depois de um reinício, as mensagens guardadas na fila.
+
+\subsection{Calibração}
+
+Os dois sensores foram gravados com 2700~mV no ar e 1100~mV na água. A vazão medida foi de 22~mL/s na bomba~1 e de 44~mL/s na bomba~2. A vazão de cada bomba foi medida uma única vez; como a bomba~2 resultou no dobro da bomba~1, com bombas do mesmo modelo, a vazão é o valor que mais pode comprometer a estimativa de consumo, e a medição precisa ser repetida.
+
+\subsection{Rega automática e proteções}
+
+A Tabela~\ref{tab:bancada} resume os testes de bancada. No teste da boia, além do bloqueio das bombas, a notificação de nível baixo chegou ao tablet em que o aplicativo estava instalado.
+
+A Tabela~\ref{tab:eventos} traz a contagem dos eventos gravados no banco de dados no dia dos testes. Os eventos de falha de sensor correspondem aos momentos em que os sensores foram desconectados durante a montagem, e as 74 inicializações incluem os reinícios discutidos na Seção~\ref{sec:problemas}.
+
 A Figura~\ref{fig:umidade} é uma captura do painel do Grafana, com a umidade dos dois vasos e os acionamentos ao longo do dia. Cada grupo de regas é seguido de uma subida da umidade. Os dois vales do vaso~1, perto das 11h e das 14h, são momentos em que o sensor foi tirado do solo durante a montagem; as regas pedidas pelo aplicativo, à tarde, foram feitas com o limite de recuperação elevado de propósito. Pelo mesmo motivo, a diferença entre ciclos iniciados e concluídos na Tabela~\ref{tab:eventos} não permite concluir sobre a resposta do solo.
 
 \begin{figure*}[t]
@@ -369,7 +369,7 @@ A Figura~\ref{fig:umidade} é uma captura do painel do Grafana, com a umidade do
 O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura do sensor no ESP32 apareceu no InfluxDB, no painel do Grafana e no aplicativo, cujas telas de um vaso e de alertas estão na Figura~\ref{fig:app}. No sentido contrário, o pedido de rega feito no celular chegou ao dispositivo, a bomba ligou e a resposta voltou ao aplicativo. Nos pedidos recusados, o aplicativo mostra o motivo ao usuário. A Figura~\ref{fig:recusa} traz a recusa por umidade suficiente e a notificação de nível baixo recebida em um celular com o aplicativo instalado na tela inicial.
 
 
-\begin{figure}[hb]
+\begin{figure}[tb]
 \begin{center}
 \includegraphics[width=4.1cm]{app-vaso.jpg}\hfill
 \includegraphics[width=4.1cm]{app-alertas.jpg}
@@ -378,7 +378,7 @@ O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura
 \end{center}
 \end{figure}
 
-\begin{figure}[hb]
+\begin{figure}[tb]
 \begin{center}
 \includegraphics[height=5.4cm]{app-recusa.jpg}\hfill
 \includegraphics[height=5.4cm]{iphone-notificacao.jpg}
