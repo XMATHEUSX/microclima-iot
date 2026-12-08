@@ -235,15 +235,15 @@ em que $V_{\mathrm{ref}}$ é o volume informado no abastecimento e $V_{\mathrm{r
 
 \subsection{Camada de Conectividade}
 
-O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311} com TLS (\emph{Transport Layer Security}) para o broker, com usuário e senha próprios. O MQTT foi escolhido porque a conexão parte da placa e porque o nível 1 de qualidade de serviço (QoS~1) confirma a entrega: uma mensagem só sai da fila local depois da confirmação do broker. A telemetria, os eventos e o estado são publicados em JSON, e cada mensagem leva o horário da placa, obtido por NTP (\emph{Network Time Protocol}). A umidade de cada vaso é publicada a cada 60~s no tópico \cod{.../vaso/<n>/umidade}, sob o prefixo \cod{microclima/irrigacao}, em mensagens com o formato a seguir, mostrado com parte dos campos e com valores de exemplo:
+O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311} com TLS (\emph{Transport Layer Security}) para o broker, com usuário e senha próprios. O MQTT foi escolhido porque a conexão parte da placa e porque o nível 1 de qualidade de serviço (QoS~1) confirma a entrega: uma mensagem só sai da fila local depois da confirmação do broker. A telemetria, os eventos e o estado são publicados em JSON, e cada mensagem leva o horário da placa, obtido por NTP (\emph{Network Time Protocol}). A umidade de cada vaso é publicada a cada 60~s no tópico \cod{.../vaso/<n>/umidade}, sob o prefixo \cod{microclima/irrigacao}, em mensagens como a seguinte, enviada pela placa em 08/12/2026 às 02h46 e mostrada com parte dos campos:
 
 {\footnotesize
 \begin{verbatim}
 {"device_id":"esp32-irrigacao-01",
- "ts_ms":1790177400000,"vaso_id":1,
- "umidade":50.4,"leitura_mv":1893,
- "sensor_ok":true,"limite_seco":35,
- "limite_retorno":55,"boia":"normal",
+ "ts_ms":1796708789329,"vaso_id":1,
+ "umidade":73.3,"leitura_mv":1527,
+ "sensor_ok":true,"limite_seco":30,
+ "limite_retorno":50,"boia":"normal",
  "estado":"ocioso"}
 \end{verbatim}
 }
