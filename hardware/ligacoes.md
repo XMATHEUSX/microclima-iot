@@ -25,9 +25,10 @@ Definido em [`include/config.h`](../firmware/esp32-irrigacao/include/config.h).
 | Sensor vaso 4 | 35 (ADC1_CH7) | idem |
 | Bomba vaso 1 | 25 | saída sem função de *strapping* |
 | Bomba vaso 2 | 26 | idem |
-| Bomba vaso 3 | 27 | idem |
-| Bomba vaso 4 | 13 | idem |
-| Boia | 4 | entrada com pull-up interno |
+| Bomba vaso 3 | 18 | idem; sem hardware na montagem de dois vasos |
+| Bomba vaso 4 | 19 | idem |
+| VCC do módulo de relés | 27 | lado lógico do módulo; desligado durante o boot |
+| Boia | 13 | entrada com pull-up interno; fica ao lado de um GND |
 | RTC SDA / SCL | 21 / 22 | I2C padrão (compartilhado: DS3231 0x68, SHT31 0x44, BH1750 0x23) |
 | LED de status | 2 | LED da placa |
 
@@ -44,6 +45,8 @@ flowchart LR
     F -. "GND comum obrigatório" .- DRV & VIN & S
     style F fill:#fde8ea,stroke:#d7263d
 ```
+
+> **Montagem avaliada (dezembro de 2026):** a placa é alimentada pela porta USB, e as bombas e as bobinas dos relés (JD-VCC) têm uma fonte de 5 V própria, com o GND em comum. Com a fonte única no VIN, como no diagrama acima, a placa entrou em reinícios por queda de tensão ([evidência](../evidencias/2026-12-07-queda-de-tensao.md)).
 
 - Sensores e RTC alimentados em **3,3 V** (pino 3V3 do ESP32), para que a saída analógica nunca passe de 3,3 V no ADC.
 - Leve o +5 V e o GND das bombas **direto da fonte** ao driver (fios mais grossos), e não pela protoboard através do ESP32. Isso separa a corrente das bombas da alimentação lógica.
