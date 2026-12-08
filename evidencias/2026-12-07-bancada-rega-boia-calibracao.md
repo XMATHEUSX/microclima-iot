@@ -96,3 +96,7 @@ Gráfico do dia, gerado dos dados do InfluxDB: [umidade-2026-12-07.svg](../docs/
 
 - [capturas/2026-12-07-pagina-local.jpg](capturas/2026-12-07-pagina-local.jpg): página local com os dois vasos e a autonomia indisponível.
 - [capturas/2026-12-07-app-vaso.jpg](capturas/2026-12-07-app-vaso.jpg): app com o gráfico de 24 h e as regas do dia.
+
+## Rega sem conexão (relato)
+
+Em 07/12, em um momento em que a placa não conseguiu se conectar à internet, o sensor de umidade foi deixado fora do vaso e a bomba ligou mesmo assim. A placa ficou cerca de 5 minutos sem conexão. É um relato de quem fez o teste: o horário não foi anotado, e os dados do InfluxDB não permitem isolar esse intervalo, porque o banco só registra a placa como online. O teste com interrupção longa e conferência do reenvio continua previsto no teste de 72 horas.

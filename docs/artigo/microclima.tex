@@ -301,6 +301,7 @@ Teste & Resultado \\ \hline
 Rega automática & bomba do vaso seco ligou em pulsos de 2 s e parou após a recuperação \\
 Bomba correta por vaso & 17 acionamentos automáticos no vaso 1 e 2 no vaso 2, cada um na bomba do próprio vaso \\
 Boia baixa & evento registrado 4 vezes; nenhum acionamento nos intervalos; rega pelo aplicativo recusada \\
+Rega sem conexão & com a placa sem conseguir se conectar por cerca de 5 min e o sensor fora do solo, a bomba ligou; observado no local, sem registro do horário \\
 Persistência & limites, calibração, vazão e volume mantidos após os reinícios e as trocas de firmware \\
 Rega pelo aplicativo & aceita: resposta positiva e umidade do vaso de 76 \% para 97 \%; recusada com o vaso em ciclo, com a boia baixa e, em 08/12, com a terra já úmida \\
 Limites pelo aplicativo & valores novos lidos de volta na própria placa \\
@@ -410,7 +411,7 @@ Os resultados têm as seguintes limitações:
 \item a umidade é relativa à calibração, e não a umidade volumétrica do solo;
 \item a boia só distingue nível normal de nível baixo, e a autonomia depende da vazão calibrada;
 \item a montagem tem dois vasos; os quatro canais só foram exercitados nos testes unitários;
-\item a rega com a internet fora foi observada na bancada, mas sem registro de horário e de duração; o teste registrado faz parte do teste de 72 horas;
+\item a rega sem conexão foi observada uma única vez, por cerca de 5~min e sem registro do horário; uma interrupção longa e o reenvio dos dados fazem parte do teste de 72 horas;
 \item o bloqueio de um vaso que não responde à rega só foi verificado por teste unitário;
 \item o corte da bomba pela boia durante um pulso não foi medido, só o bloqueio antes da rega;
 \item sem relógio de tempo real, a placa fica sem a hora certa se reiniciar sem internet;
@@ -423,7 +424,7 @@ Os resultados têm as seguintes limitações:
 \label{sec:conclusao}
 %===============================================================================
 
-Dos seis objetivos, quatro foram verificados na bancada. O protótipo rega somente o vaso que precisa de água, com limites próprios por vaso, e bloqueia a rega com a boia baixa (objetivos 1 e 2). Os dados chegam ao servidor, ao painel e ao aplicativo, e os pedidos feitos pelo celular são atendidos ou recusados pela placa, sem contornar as proteções locais (objetivos 4 e 5). Do objetivo 3, a configuração se manteve depois dos reinícios, e a rega com a internet fora foi observada, mas ainda sem um teste registrado. O objetivo 6 depende do teste de 72 horas, em andamento.
+Dos seis objetivos, quatro foram verificados na bancada. O protótipo rega somente o vaso que precisa de água, com limites próprios por vaso, e bloqueia a rega com a boia baixa (objetivos 1 e 2). Os dados chegam ao servidor, ao painel e ao aplicativo, e os pedidos feitos pelo celular são atendidos ou recusados pela placa, sem contornar as proteções locais (objetivos 4 e 5). Do objetivo 3, a configuração se manteve depois dos reinícios e a bomba ligou com a placa sem conexão por cerca de 5~min; falta o teste com uma interrupção longa. O objetivo 6 depende do teste de 72 horas, em andamento.
 
 Durante o laço de reinícios, as trocas de firmware e a falha de alimentação do dia dos testes, nenhuma bomba ficou ligada além do pulso configurado. Manter a decisão na placa tem um custo: o firmware fica mais complexo, porque precisa guardar a configuração e a fila de mensagens. O principal problema em aberto é a alimentação da placa (Seção~\ref{sec:problemas}).
 
