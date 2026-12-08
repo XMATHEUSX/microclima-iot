@@ -387,7 +387,7 @@ O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura
 \subsection{Problemas encontrados}
 \label{sec:problemas}
 
-Os testes mostraram um problema hidráulico, um problema de alimentação, dois defeitos do firmware e um efeito indesejado da reversão automática do OTA.
+Os testes mostraram um problema hidráulico, um problema de alimentação e dois defeitos do firmware.
 
 O problema hidráulico foi o efeito sifão. Com a mangueira cheia e a saída abaixo do nível da água do reservatório, a água continua a escorrer depois que a bomba desliga, e nenhuma proteção do firmware consegue impedir isso. A solução foi um furo pequeno no ponto mais alto de cada mangueira: quando a bomba para, o ar entra pelo furo e interrompe o fluxo.
 
@@ -396,8 +396,6 @@ O problema de alimentação apareceu com a placa ligada a uma fonte de 5~V no pi
 O primeiro defeito do firmware foi encontrado no teste do OTA: um pedido de atualização sem arquivo fazia o firmware ler um ponteiro nulo e reiniciar antes de conferir a senha, de modo que qualquer aparelho da rede local podia derrubar a placa. Foi corrigido.
 
 O segundo estava na rega automática. A primeira leitura do sensor capacitivo depois do \emph{boot} podia indicar solo seco, e a placa disparava um pulso a cada reinício. A correção foi esperar 20~s após o \emph{boot} antes de regar.
-
-Por último, um firmware enviado por OTA durante o laço de reinícios não permaneceu na placa: como não completava 60~s de execução, não era confirmado, e a placa voltava à versão anterior. A reversão automática funcionou como projetado, mas atrapalhou o diagnóstico naquele momento.
 
 \subsection{Consumo de água e teste de 72 horas}
 
