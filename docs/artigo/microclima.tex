@@ -124,6 +124,8 @@ A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmwar
 \node[bl] (bo) at (-3.0,-0.4) {Boia};
 \node[bl] (usb) at (-3.0,-1.6) {USB 5 V};
 \node[bl, minimum height=2.6cm, minimum width=1.5cm] (rel) at (2.75,0.5) {Relés\\HW-316A};
+\node[bl, minimum width=1.2cm] (fo) at (2.75,2.5) {Fonte das bombas};
+\draw[fio] (fo.south) -- (rel.north);
 \node[bl, minimum width=1.2cm] (b1) at (2.75,-1.45) {Bomba 1};
 \node[bl, minimum width=1.2cm] (b2) at (2.75,-2.15) {Bomba 2};
 \draw[fio] (s1.east) -- (-1.25,1.4) node[right, inner sep=1pt] {GPIO 32};
@@ -136,14 +138,14 @@ A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmwar
 \draw[fio] (3.5,0.9) -- (3.95,0.9) |- (b1.east);
 \draw[fio] (3.5,0.1) -- (4.15,0.1) |- (b2.east);
 \end{tikzpicture}
-\caption{Ligações da montagem avaliada. O GPIO 27 chaveia a alimentação do módulo de relés, e cada relé comuta a alimentação de uma bomba.}
+\caption{Ligações da montagem avaliada. O GPIO 27 chaveia a alimentação do módulo de relés. As bombas têm fonte própria, separada da placa, e cada relé comuta a alimentação de uma bomba.}
 \label{fig:ligacoes}
 \end{center}
 \end{figure}
 
 \begin{figure}[hb]
 \begin{center}
-\includegraphics[width=8.4cm]{cabeca-modular.png}
+\includegraphics[width=7.0cm]{cabeca-modular.png}
 \caption{Cabeça modular do vaso em vista isométrica, de perfil e de topo.}
 \label{fig:cabeca}
 \end{center}
@@ -162,7 +164,7 @@ Bombas & 2 microbombas submersíveis de 3 a 5 V, do mesmo modelo \\
 Acionamento & módulo de relés HW-316A, ativo em nível baixo (GPIO 25 e 26; alimentação do módulo chaveada pelo GPIO 27) \\
 Nível & boia do tipo \emph{reed} no GPIO 13; fio solto é lido como nível baixo \\
 Reservatório & balde com 3000 mL; reserva abaixo da boia configurada em 300 mL \\
-Alimentação & 5 V pela porta USB da placa \\
+Alimentação & placa: 5 V pela porta USB; bombas: fonte externa própria, comutada pelos relés \\
 Peças impressas & cabeça modular do vaso; caixa da eletrônica \\ \hline
 \end{tabular}
 \end{center}
@@ -292,7 +294,7 @@ A Figura~\ref{fig:fotos} mostra o protótipo montado. Os dois vasos recebem a ca
 \includegraphics[height=4.7cm]{foto-caixa.jpg}\hfill
 \includegraphics[height=4.7cm]{foto-vaso.jpg}\hfill
 \includegraphics[height=4.7cm]{foto-reservatorio.jpg}
-\caption{Protótipo montado. Da esquerda para a direita: o conjunto, com os vasos de manjericão e de tomilho, o reservatório e a caixa da eletrônica aberta; a caixa vista de cima, com o ESP32, a protoboard e o módulo de relés; a cabeça modular no vaso de manjericão, com o sensor e a saída de água; as duas bombas dentro do reservatório.}
+\caption{Protótipo montado. Da esquerda para a direita: o conjunto, com os vasos de manjericão e de tomilho, o reservatório e a caixa da eletrônica aberta; a caixa vista de cima, com o ESP32, a protoboard e o módulo de relés; a cabeça modular no vaso de manjericão, com o sensor e a saída de água; as duas bombas dentro do reservatório, com a boia no centro do fundo.}
 \label{fig:fotos}
 \end{center}
 \end{figure*}
@@ -403,7 +405,7 @@ Os resultados têm as seguintes limitações:
 \item o funcionamento sem internet por período longo e o bloqueio de um vaso que não responde à rega estão cobertos por teste unitário, mas não foram provocados na bancada;
 \item o corte da bomba pela boia durante um pulso não foi medido, só o bloqueio antes da rega;
 \item sem relógio de tempo real, a placa fica sem a hora certa se reiniciar sem internet;
-\item os testes de bomba valem para a alimentação por USB;
+\item os testes de bomba valem para a placa alimentada pelo USB e as bombas em fonte própria;
 \item a senha da página local trafega sem criptografia na rede de casa, e a imagem do firmware não é assinada;
 \item nenhuma afirmação de economia de água ou de benefício para as plantas é feita.
 \end{itemize}
