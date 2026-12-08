@@ -252,8 +252,6 @@ O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311
 
 No sentido contrário, a placa assina dois tópicos de comando: um para a mudança de limites e outro para o pedido de rega. O pedido de rega é avaliado com o estado do instante, e a resposta traz o aceite ou o motivo da recusa. Para um vaso que existe, são oito motivos, verificados em ordem: primeiro os que protegem o equipamento (boia baixa, vaso desabilitado, sensor inválido, vaso em falha ou em ciclo, bomba ocupada) e por último a umidade já suficiente e o intervalo mínimo de 10~min entre duas regas manuais do mesmo vaso.
 
-O firmware pode ser atualizado pela rede local (OTA, do inglês \emph{over-the-air}), a partir da página do próprio ESP32. O envio exige a senha de administrador e é recusado enquanto houver bomba ligada. O firmware novo entra em prova: se ficar 60~s em execução com sinal de vida pela rede, é confirmado; se passar 5~min sem rede ou reiniciar antes da confirmação, a placa volta sozinha ao firmware anterior. A reversão usa o mecanismo do ESP-IDF \citep{espidf}.
-
 \subsection{Camada de Plataforma}
 
 O servidor é uma máquina virtual em nuvem, com os serviços em contêineres Docker. O Mosquitto \citep{light2017} recebe as mensagens na porta 8883, com TLS, usuário e senha por cliente e uma lista de controle de acesso (ACL) por tópico: o ESP32 só publica nos seus tópicos, o Telegraf só lê e conexões anônimas são recusadas. O Telegraf converte as mensagens em pontos e os grava no InfluxDB \citep{influxdb} com o horário da placa, e não o da chegada. Assim os dados reenviados depois de uma queda ficam no instante correto, e um ponto reenviado sobrescreve o anterior em vez de duplicar. O InfluxDB foi escolhido por ser um banco de séries temporais, que é o formato desses dados. O Grafana \citep{grafana} apresenta um painel com 13 itens e avalia quatro regras de alerta: reservatório em nível baixo, dispositivo sem reportar há 15~min, vaso seco por 2~h e rega sem resposta.
@@ -261,6 +259,8 @@ O servidor é uma máquina virtual em nuvem, com os serviços em contêineres Do
 \subsection{Camada de Aplicação}
 
 O aplicativo é uma aplicação web progressiva (PWA), servida por HTTPS e protegida por login. Ele mostra o estado dos vasos, do reservatório e da placa, o gráfico de umidade das últimas 24~h e as regas do dia, e permite mudar os dois limites de cada vaso e pedir uma rega. Os alertas do Grafana chegam ao celular como notificações do próprio aplicativo. A página local do ESP32 serve para a calibração dos sensores e das bombas, a configuração da rede e a atualização do firmware.
+
+A atualização do firmware é feita por essa página, pela rede local (OTA, do inglês \emph{over-the-air}). O envio exige a senha de administrador e é recusado enquanto houver bomba ligada. O firmware novo fica em período de teste: se ficar 60~s em execução com sinal de vida pela rede, é confirmado; se passar 5~min sem rede ou reiniciar antes da confirmação, a placa volta sozinha ao firmware anterior. A reversão usa o mecanismo do ESP-IDF \citep{espidf}.
 
 \begin{figure*}[t]
 \begin{center}
