@@ -175,6 +175,8 @@ u = 100\,\frac{V_{\mathrm{seco}} - V}{V_{\mathrm{seco}} - V_{\mathrm{molhado}}},
 \end{equation}
 em que $V$ é a tensão lida, em mV, e $V_{\mathrm{seco}}$ e $V_{\mathrm{molhado}}$ são as tensões gravadas com o sensor no ar e na água. O resultado, em \%, é limitado à faixa de 0 a 100. Leituras fora da faixa de 150 a 3150~mV são tratadas como fio solto ou curto-circuito, e o vaso deixa de ser regado até que a leitura volte a ser válida.
 
+O firmware pode ser atualizado pela rede local (OTA, do inglês \emph{over-the-air}), a partir da página web da própria placa. O envio exige a senha de administrador e é recusado enquanto houver bomba ligada. O firmware novo fica em período de teste: se ficar 60~s em execução com sinal de vida pela rede, é confirmado; se passar 5~min sem rede ou reiniciar antes da confirmação, a placa volta sozinha ao firmware anterior. A reversão usa o mecanismo do ESP-IDF \citep{espidf}.
+
 \subsection{Controle da rega}
 
 A Figura~\ref{fig:estados} mostra a máquina de estados executada para cada vaso. Quando a umidade cai abaixo do limite seco, o vaso entra na fila; as bombas ligam uma por vez, em pulsos curtos, e depois de cada pulso o firmware espera a água se espalhar antes de medir de novo. A rega termina quando a umidade alcança o limite de recuperação, que é maior que o limite seco. A diferença entre os dois limites é a histerese que evita o liga-desliga em torno de um único valor.
@@ -259,8 +261,6 @@ O servidor é uma máquina virtual em nuvem, com os serviços em contêineres Do
 \subsection{Camada de Aplicação}
 
 O aplicativo é uma aplicação web progressiva (PWA), servida por HTTPS e protegida por login. Ele mostra o estado dos vasos, do reservatório e da placa, o gráfico de umidade das últimas 24~h e as regas do dia, e permite mudar os dois limites de cada vaso e pedir uma rega. Os alertas do Grafana chegam ao celular como notificações do próprio aplicativo. A página local do ESP32 serve para a calibração dos sensores e das bombas, a configuração da rede e a atualização do firmware.
-
-A atualização do firmware é feita por essa página, pela rede local (OTA, do inglês \emph{over-the-air}). O envio exige a senha de administrador e é recusado enquanto houver bomba ligada. O firmware novo fica em período de teste: se ficar 60~s em execução com sinal de vida pela rede, é confirmado; se passar 5~min sem rede ou reiniciar antes da confirmação, a placa volta sozinha ao firmware anterior. A reversão usa o mecanismo do ESP-IDF \citep{espidf}.
 
 \begin{figure*}[t]
 \begin{center}
