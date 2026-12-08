@@ -280,7 +280,7 @@ Os testes foram feitos em quatro níveis:
 \begin{enumerate}
 \item testes unitários da lógica de decisão, executados no computador: 55 casos que cobrem a conversão do sensor, a boia, a máquina de estados, a rega manual com cada motivo de recusa, a autonomia e a validação da configuração;
 \item testes da plataforma sem a placa: regras de acesso do broker e o caminho das mensagens até o banco de dados;
-\item testes de bancada com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; os pedidos pelo aplicativo foram feitos pela rede de casa e pela rede móvel. O pulso foi de 2~s no vaso~1 e de 1,5~s no vaso~2, cuja bomba tem o tempo máximo configurado nesse valor, e a espera de estabilização foi de 300~s. Os limites foram de 45~\% e 65~\% no vaso~1 e de 30~\% e 50~\% no vaso~2. Às 14h53 as plantas trocaram de vaso, e o teste de 72 horas começou com 30~\% e 50~\% no vaso~1 e 45~\% e 65~\% no vaso~2.
+\item testes de bancada com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; os pedidos pelo aplicativo foram feitos pela rede de casa e pela rede móvel. O pulso foi de 2~s no vaso~1 e de 1,5~s no vaso~2, cuja bomba tem o tempo máximo configurado nesse valor, e a espera de estabilização foi de 300~s. Os limites foram de 45~\% e 65~\% no vaso~1 e de 30~\% e 50~\% no vaso~2. Às 14h53 as plantas trocaram de vaso, e o teste de 72 horas começou com 30~\% e 50~\% no vaso~1 e 45~\% e 65~\% no vaso~2; a Figura~\ref{fig:local} mostra esses valores na página local da placa.
 \item teste de 72 horas, iniciado em 7 de dezembro às 15h08, com o sistema regando os dois vasos sem intervenção e a medição diária do volume do reservatório. Os critérios são: nenhuma rega manual necessária, nenhuma bomba ligada com a boia baixa, dados sem lacunas além das quedas registradas e o erro entre o volume estimado e o medido registrado e discutido.
 \end{enumerate}
 
@@ -401,13 +401,13 @@ O segundo estava na rega automática. A primeira leitura do sensor capacitivo de
 
 \begin{figure}[tb]
 \begin{center}
-\includegraphics[width=8.4cm]{pagina-local.jpg}
-\caption{Página local do ESP32 em 07/12/2026: água útil estimada, consumo do dia, volume informado e o motivo da autonomia indisponível.}
+\includegraphics[width=6.3cm]{pagina-local.jpg}
+\caption{Página local do ESP32 em 08/12/2026, durante o teste de 72 horas: leitura e limites dos dois vasos e os parâmetros gerais do controle.}
 \label{fig:local}
 \end{center}
 \end{figure}
 
-O teste de 72 horas começou em 7 de dezembro às 15h08, com a água útil estimada pela Equação~(\ref{eq:agua}) em 1842~mL, isto é, 3000~mL informados, menos 300~mL de reserva e 858~mL consumidos nos testes do dia. A Figura~\ref{fig:local} mostra esses valores na página local da placa. Somada a reserva, a placa estimava 2142~mL no reservatório. Uma medição feita às 18h58 do mesmo dia, sem nenhuma rega nesse intervalo, encontrou 2120~mL: 22~mL a menos, um erro de 1,0~\% em relação ao volume medido. A placa deixou de contar 15 acionamentos, feitos antes de a vazão ser gravada, mas a água bombeada neles foi devolvida ao reservatório, e por isso eles não aparecem como diferença na medição.
+O teste de 72 horas começou em 7 de dezembro às 15h08, com a água útil estimada pela Equação~(\ref{eq:agua}) em 1842~mL, isto é, 3000~mL informados, menos 300~mL de reserva e 858~mL consumidos nos testes do dia. Somada a reserva, a placa estimava 2142~mL no reservatório. Uma medição feita às 18h58 do mesmo dia, sem nenhuma rega nesse intervalo, encontrou 2120~mL: 22~mL a menos, um erro de 1,0~\% em relação ao volume medido. A placa deixou de contar 15 acionamentos, feitos antes de a vazão ser gravada, mas a água bombeada neles foi devolvida ao reservatório, e por isso eles não aparecem como diferença na medição.
 
 A página local e o painel do Grafana (Figura~\ref{fig:umidade}) mostram a autonomia como indisponível, com o motivo ``dados insuficientes: histórico de consumo curto''. A autonomia é a água útil dividida pelo consumo médio dos dias completos, e em 7 de dezembro não havia nenhum: o volume do reservatório e a vazão das bombas foram informados nesse mesmo dia. Sem um dia completo de consumo não existe média, e a placa informa o motivo em vez de calcular um número a partir de poucas horas de teste.
 
