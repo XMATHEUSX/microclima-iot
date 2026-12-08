@@ -399,9 +399,17 @@ O segundo estava na rega automática. A primeira leitura do sensor capacitivo de
 
 \subsection{Consumo de água e teste de 72 horas}
 
-O teste de 72 horas começou em 7 de dezembro às 15h08, com a água útil estimada pela Equação~(\ref{eq:agua}) em 1842~mL, isto é, 3000~mL informados, menos 300~mL de reserva e 858~mL consumidos nos testes do dia. Somada a reserva, a placa estimava 2142~mL no reservatório. Uma medição feita às 18h58 do mesmo dia, sem nenhuma rega nesse intervalo, encontrou 2120~mL: 22~mL a menos, um erro de 1,0~\% em relação ao volume medido. A placa deixou de contar 15 acionamentos, feitos antes de a vazão ser gravada, mas a água bombeada neles foi devolvida ao reservatório, e por isso eles não aparecem como diferença na medição.
+\begin{figure}[tb]
+\begin{center}
+\includegraphics[width=8.4cm]{pagina-local.jpg}
+\caption{Página local do ESP32 em 07/12/2026: água útil estimada, consumo do dia, volume informado e o motivo da autonomia indisponível.}
+\label{fig:local}
+\end{center}
+\end{figure}
 
-No alto da Figura~\ref{fig:umidade}, o painel mostra a autonomia como indisponível, com o motivo ``dados insuficientes: histórico de consumo curto''. A autonomia é a água útil dividida pelo consumo médio dos dias completos, e em 7 de dezembro não havia nenhum: o volume do reservatório e a vazão das bombas foram informados nesse mesmo dia. Sem um dia completo de consumo não existe média, e a placa informa o motivo em vez de calcular um número a partir de poucas horas de teste.
+O teste de 72 horas começou em 7 de dezembro às 15h08, com a água útil estimada pela Equação~(\ref{eq:agua}) em 1842~mL, isto é, 3000~mL informados, menos 300~mL de reserva e 858~mL consumidos nos testes do dia. A Figura~\ref{fig:local} mostra esses valores na página local da placa. Somada a reserva, a placa estimava 2142~mL no reservatório. Uma medição feita às 18h58 do mesmo dia, sem nenhuma rega nesse intervalo, encontrou 2120~mL: 22~mL a menos, um erro de 1,0~\% em relação ao volume medido. A placa deixou de contar 15 acionamentos, feitos antes de a vazão ser gravada, mas a água bombeada neles foi devolvida ao reservatório, e por isso eles não aparecem como diferença na medição.
+
+A página local e o painel do Grafana (Figura~\ref{fig:umidade}) mostram a autonomia como indisponível, com o motivo ``dados insuficientes: histórico de consumo curto''. A autonomia é a água útil dividida pelo consumo médio dos dias completos, e em 7 de dezembro não havia nenhum: o volume do reservatório e a vazão das bombas foram informados nesse mesmo dia. Sem um dia completo de consumo não existe média, e a placa informa o motivo em vez de calcular um número a partir de poucas horas de teste.
 
 Quando este artigo foi escrito, o teste estava nas primeiras horas, e por isso não há aqui resultado de autonomia nem a comparação do consumo estimado com o medido ao longo dos dias. O teste também inclui uma interrupção de internet de 1~h, para observar a rega sem rede e o reenvio dos dados. O resultado completo ficará registrado no repositório.
 

@@ -1,0 +1,6 @@
+PWD /Users/xavier/dev/microclima-iot/docs/artigo
+INPUT /usr/local/texlive/2026basic/texmf.cnf
+INPUT /usr/local/texlive/2026basic/texmf-dist/web2c/texmf.cnf
+INPUT /usr/local/texlive/2026basic/texmf-var/web2c/pdftex/pdflatex.fmt
+INPUT /Users/xavier/dev/microclima-iot/docs/artigo/microclima.tex
+OUTPUT microclima.log
