@@ -282,6 +282,21 @@ Cada teste de bancada foi registrado em um arquivo de evidência no repositório
 \label{sec:resultados}
 %===============================================================================
 
+\subsection{Protótipo construído}
+
+A Figura~\ref{fig:fotos} mostra o protótipo montado. Os dois vasos recebem a cabeça modular, que segura o sensor e a saída de água. As duas bombas e a boia ficam dentro do reservatório, e a caixa impressa abriga o ESP32, a protoboard e o módulo de relés.
+
+\begin{figure*}[t]
+\begin{center}
+\includegraphics[height=4.7cm]{foto-conjunto.jpg}\hfill
+\includegraphics[height=4.7cm]{foto-caixa.jpg}\hfill
+\includegraphics[height=4.7cm]{foto-vaso.jpg}\hfill
+\includegraphics[height=4.7cm]{foto-reservatorio.jpg}
+\caption{Protótipo montado. Da esquerda para a direita: o conjunto, com os vasos de manjericão e de tomilho, o reservatório e a caixa da eletrônica aberta; a caixa vista de cima, com o ESP32, a protoboard e o módulo de relés; a cabeça modular no vaso de manjericão, com o sensor e a saída de água; as duas bombas dentro do reservatório.}
+\label{fig:fotos}
+\end{center}
+\end{figure*}
+
 \subsection{Testes unitários e da plataforma}
 
 Os 55 casos de teste unitário foram aprovados na última execução, em 7 de dezembro. Os testes da plataforma, feitos em 22 de outubro e em 12 de novembro, confirmaram que o broker recusa conexões anônimas, que cada cliente só acessa os seus tópicos e que o ESP32 real se conecta com TLS, autentica e reenvia, depois de um reinício, as mensagens guardadas na fila.
