@@ -1,8 +1,8 @@
 <div align="center">
 
-# 🌱 Microclima IoT
+# Microclima IoT
 
-**Irrigação automática para quatro vasos, com decisão local no ESP32 e histórico na nuvem**
+**Irrigação automática de vasos, com decisão local no ESP32, histórico na nuvem e aplicativo web**
 
 [![ESP32](https://img.shields.io/badge/ESP32-PlatformIO%20%2B%20Arduino-blue?logo=espressif&logoColor=white)](firmware/esp32-irrigacao)
 [![MQTT](https://img.shields.io/badge/MQTT-TLS%208883%20%C2%B7%20QoS%201-purple?logo=eclipsemosquitto&logoColor=white)](docs/topicos-mqtt.md)
@@ -10,17 +10,28 @@
 [![Testes](https://img.shields.io/badge/testes%20unit%C3%A1rios-55%20passando-brightgreen)](docs/testes.md)
 [![Status](https://img.shields.io/badge/status-teste%20de%2072%20h-yellow)](docs/cronograma.md)
 
-Projeto da disciplina de Internet das Coisas · Engenharia de Computação · UTFPR Pato Branco
+Projeto final da disciplina IC47CP, Internet das Coisas · Engenharia de Computação · UTFPR Pato Branco
+
+[Artigo técnico (PDF)](docs/artigo/microclima.pdf) · [Evidências dos testes](evidencias/README.md) · [Documentação](docs/README.md)
 
 </div>
 
 ---
 
-O sistema mede a umidade de cada vaso, rega **somente o vaso que precisa**, bloqueia as bombas quando o reservatório está baixo, estima quantos dias a água deve durar e envia o histórico para um Grafana na nuvem. **A decisão de regar é sempre local**: com a internet ou a VPS fora do ar, a irrigação continua.
+O sistema mede a umidade de cada vaso, rega somente o vaso que precisa de água, bloqueia as bombas quando o reservatório está baixo, estima quantos dias a água deve durar e envia o histórico para um servidor com Grafana. Um aplicativo web mostra os vasos no celular, recebe os alertas e permite pedir uma rega. **A decisão de regar é sempre do ESP32**: o servidor e o aplicativo só enviam pedidos, que a placa aceita ou recusa.
+
+O firmware suporta até quatro vasos. O protótipo montado e testado tem dois, um com tomilho e um com manjericão, e roda o firmware `0.9.0+4a09e89`.
+
+<p align="center">
+  <img src="docs/artigo/figuras/foto-conjunto.jpg" alt="Protótipo montado: dois vasos, reservatório e caixa da eletrônica" width="560"><br>
+  <sub>Protótipo montado: os dois vasos com a cabeça modular, o reservatório com as bombas e a caixa da eletrônica aberta.</sub>
+</p>
+
+O diagrama abaixo mostra o projeto completo, com quatro canais. Na montagem avaliada ficaram de fora o relógio de tempo real (RTC) e os sensores de ambiente, e o acionamento usa o módulo de relés HW-316A.
 
 ```mermaid
 flowchart LR
-    subgraph casa["🏠 Casa — rede local"]
+    subgraph casa["Casa: rede local"]
         direction LR
         S["4 sensores capacitivos<br/>de umidade do solo"] --> E
         B["Boia de nível<br/>do reservatório"] --> E
@@ -28,9 +39,13 @@ flowchart LR
         E["<b>ESP32</b><br/>decisão local de rega<br/>NVS · LittleFS"] --> D["Driver<br/>(relé / ULN2003)"] --> P["4 microbombas<br/>uma por vez"]
         E --- W["Página web local<br/>microclima.local"]
     end
-    subgraph vps["☁️ VPS Hetzner — Docker"]
+    subgraph vps["Servidor em nuvem: Docker"]
         direction LR
-        M["Mosquitto<br/>8883 TLS · ACL"] --> T["Telegraf"] --> I["InfluxDB"] --> G["Grafana<br/>dashboard + alertas no app"]
+        M["Mosquitto<br/>8883 TLS · ACL"] --> T["Telegraf"] --> I["InfluxDB"] --> G["Grafana<br/>painel e alertas"]
+        A["Aplicativo web<br/>backend com login"]
+        I --> A
+        G -. "alertas" .-> A
+        A -. "pedidos" .-> M
     end
     E -- "MQTT · QoS 1 · TLS<br/>telemetria e eventos" --> M
     M -. "comando/config · só parâmetros<br/>comando/regar · pedido com travas" .-> E
@@ -42,7 +57,7 @@ flowchart LR
 
 1. [Mapa do repositório](#mapa-do-repositório)
 2. [Estado do projeto](#estado-do-projeto)
-3. [Perguntas e respostas do MVP](#perguntas-e-respostas-do-mvp) — problema, público, dados, sensores, decisão de rega, MQTT, broker, offline, autonomia, configuração, calibração, VPS, Grafana, testes
+3. [Perguntas e respostas do MVP](#perguntas-e-respostas-do-mvp): problema, público, dados, sensores, decisão de rega, MQTT, broker, offline, autonomia, configuração, calibração, VPS, Grafana, testes
 4. [Gravar o firmware](#gravar-o-firmware)
 5. [Teste MQTT da Aula 5](#teste-mqtt-da-aula-5)
 6. [Ordem de implementação](#ordem-de-implementação)
@@ -54,7 +69,8 @@ flowchart LR
 | Pasta | Conteúdo |
 |---|---|
 | [`firmware/esp32-irrigacao`](firmware/esp32-irrigacao) | Firmware PlatformIO (Arduino + FreeRTOS), página web local e testes unitários |
-| [`server`](server) | `docker-compose.yml`, Mosquitto, Telegraf, InfluxDB, Grafana provisionado e scripts de operação |
+| [`server`](server) | `docker-compose.yml`, Mosquitto, Telegraf, InfluxDB, Grafana provisionado, aplicativo web ([`server/app`](server/app)) e scripts de operação |
+| [`docs/artigo`](docs/artigo) | Artigo técnico no template SBAI/SBSE: [PDF](docs/artigo/microclima.pdf), fonte em LaTeX e figuras |
 | [`docs`](docs) | [Índice da documentação](docs/README.md): arquitetura, MQTT, configuração, calibração, offline, testes, VPS, cronograma |
 | [`docs/handoff.md`](docs/handoff.md) | Especificação original (objetivo, escopo, critérios de aceite) |
 | [`docs/apresentacao`](docs/apresentacao) | Slides do pitch |
@@ -67,12 +83,37 @@ flowchart LR
 | Pronto | Em andamento |
 |---|---|
 | Lógica de controle coberta por 55 testes unitários; firmware compila para 1 e 4 canais | Teste de 72 h (T13), iniciado em 07/12 com dois vasos |
-| Pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados e com a placa real; alertas pelo app do celular | Medição diária do balde, para comparar o volume estimado com o medido |
-| ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | [Relatório final](docs/relatorio-final.md) e apresentação |
+| Pipeline MQTT → Telegraf → InfluxDB → Grafana validado com dados simulados e com a placa real; alertas pelo app do celular | Medição diária do reservatório, para comparar o volume estimado com o medido |
+| ESP32 real conectado à VPS por MQTT/TLS, fila offline entre boots ([evidência](evidencias/2026-10-22-esp32-real-vps-mqtt-tls.md)) | Apresentação e demonstração em 10/12 |
 | Cabeça modular do vaso e caixa da eletrônica modeladas e impressas | Queda de internet de 1 h dentro do T13 (T7 e T8) |
-| Bancada com a placa real em 07/12: rega automática, boia, calibração, app do celular e OTA com retorno automático ([evidências](evidencias/README.md)) | |
+| Bancada com a placa real em 07/12: rega automática, boia, calibração, app do celular e OTA com reversão automática ([evidências](evidencias/README.md)) | |
+| [Artigo técnico](docs/artigo/microclima.pdf) com os resultados da bancada | |
 
 Plano semana a semana, marcos e riscos: [docs/cronograma.md](docs/cronograma.md). O que falta, item a item: [docs/pendencias.md](docs/pendencias.md).
+
+### Resultados da bancada
+
+Os testes de 07/12/2026 estão descritos no [artigo](docs/artigo/microclima.pdf) e registrados em [`evidencias/`](evidencias). Em resumo:
+
+- a bomba do vaso seco ligou em pulsos e parou quando a umidade se recuperou;
+- com a boia baixa nenhuma bomba ligou, e o aviso de nível baixo chegou ao aplicativo;
+- limites, calibração e vazão se mantiveram depois dos reinícios e das trocas de firmware;
+- pedidos de rega pelo aplicativo foram aceitos ou recusados pela placa, com o motivo mostrado ao usuário;
+- a atualização pela rede local (OTA) confirmou um firmware bom em 60 s e desfez um firmware sem rede em 5 min.
+
+Os testes também mostraram uma queda de tensão na alimentação da placa, só explicada em parte, e dois defeitos do firmware, já corrigidos. Os detalhes estão na seção de problemas do artigo.
+
+<p align="center">
+  <img src="docs/artigo/figuras/grafana.jpg" alt="Painel do Grafana com os dados de 07/12/2026" width="900"><br>
+  <sub>Painel do Grafana em 07/12/2026: estado do sistema e umidade dos dois vasos, com os acionamentos das bombas marcados.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/artigo/figuras/app-vaso.jpg" alt="Tela de um vaso no aplicativo" width="230">
+  <img src="docs/artigo/figuras/app-recusa.jpg" alt="Pedido de rega recusado pelo ESP32" width="230">
+  <img src="docs/artigo/figuras/iphone-notificacao.jpg" alt="Notificação de nível baixo no celular" width="230"><br>
+  <sub>Aplicativo: tela de um vaso, pedido de rega recusado porque a terra já estava úmida e notificação de reservatório em nível baixo.</sub>
+</p>
 
 <p align="center">
   <img src="docs/img/cabeca-modular-vistas.png" alt="Cabeça modular do vaso em três vistas" width="900"><br>
@@ -85,11 +126,11 @@ Plano semana a semana, marcos e riscos: [docs/cronograma.md](docs/cronograma.md)
 
 ### 1. Qual problema o sistema resolve?
 
-Plantas em vaso dependem de rega regular, e quem viaja, trabalha fora o dia inteiro ou simplesmente esquece acaba com plantas secas (ou encharcadas por excesso de compensação). O sistema mantém a umidade de cada vaso dentro de uma faixa configurada, sem intervenção, e avisa quando a água do reservatório está acabando.
+Vasos cultivados em casa secam quando o morador viaja ou passa alguns dias sem regar, e muitas vezes acabam encharcados quando ele tenta compensar na volta. O sistema mantém a umidade de cada vaso dentro de uma faixa configurada, sem intervenção, e avisa quando a água do reservatório está acabando.
 
 ### 2. Quem é o público?
 
-Pessoas que cultivam plantas em casa — apartamento, varanda, janela — e precisam de alguns dias de autonomia durante ausências. O MVP atende até quatro vasos com um reservatório compartilhado e exige tomada (não há bateria no MVP).
+Pessoas que cultivam plantas em casa, em apartamento, varanda ou janela, e precisam de alguns dias de autonomia durante ausências. O MVP atende até quatro vasos com um reservatório compartilhado e exige tomada (não há bateria no MVP).
 
 ### 3. Quais dados são coletados?
 
@@ -103,14 +144,14 @@ Pessoas que cultivam plantas em casa — apartamento, varanda, janela — e prec
 | Saúde do dispositivo: RSSI, fila offline, uptime, RTC/NTP | firmware | a cada 60 s (online) |
 | Ambiente: temperatura e umidade do ar (SHT31), luminosidade (BH1750) | sensores I²C | leitura a cada 10 s; envio junto com a telemetria |
 
-Todos os dados levam `timestamp` do RTC. Formato de cada mensagem em [docs/topicos-mqtt.md](docs/topicos-mqtt.md).
+Todos os dados levam o horário da placa (`ts_ms`), obtido por NTP; o RTC, quando instalado, mantém esse horário sem internet. Na montagem avaliada o RTC e os sensores de ambiente não foram ligados. Formato de cada mensagem em [docs/topicos-mqtt.md](docs/topicos-mqtt.md).
 
 ### 4. Por que cada sensor é necessário?
 
 - **Sensor capacitivo de umidade (um por vaso):** é a única forma de saber se *aquele* vaso precisa de água. Capacitivo em vez de resistivo porque os eletrodos não ficam expostos e não corroem com a corrente.
-- **Boia de nível baixo:** microbombas submersíveis se danificam funcionando a seco. A boia bloqueia todas as bombas antes disso. Ela **não mede litros** — só "normal/baixo".
-- **RTC DS3231:** mantém o horário sem internet, para que eventos registrados offline tenham o horário correto e o cálculo de consumo diário vire o dia na hora certa.
-- **SHT31 e BH1750 (opcionais):** temperatura, umidade do ar e luminosidade dão contexto ao histórico (por que um vaso secou mais rápido em certo dia). Não entram na decisão de rega nem nos critérios de aceite do MVP; sem eles, o firmware apenas omite esses campos da telemetria.
+- **Boia de nível baixo:** microbombas submersíveis se danificam funcionando a seco. A boia bloqueia todas as bombas antes disso. Ela não mede litros, só informa nível normal ou baixo.
+- **RTC DS3231 (previsto, não instalado no protótipo):** mantém o horário sem internet, para que eventos registrados offline tenham o horário correto e o cálculo de consumo diário vire o dia na hora certa.
+- **SHT31 e BH1750 (opcionais, não instalados no protótipo):** temperatura, umidade do ar e luminosidade dão contexto ao histórico (por que um vaso secou mais rápido em certo dia). Não entram na decisão de rega nem nos critérios de aceite do MVP; sem eles, o firmware apenas omite esses campos da telemetria.
 
 ### 5. Como o ESP32 decide regar?
 
@@ -148,7 +189,7 @@ Camadas de segurança: um temporizador de hardware desliga o GPIO exatamente ao 
 
 Levar telemetria e eventos do ESP32 para a VPS (QoS 1; uma mensagem só sai da fila local após o PUBACK do broker). O tópico `estado` usa mensagem retida e *Last Will* para indicar quando o dispositivo cai.
 
-No sentido contrário existem **dois tópicos**. O `comando/config` ajusta parâmetros de fora de casa: limites de umidade, tempos e habilitação de cada vaso, com a mesma validação da página local; não altera calibração nem rede. O `comando/regar` pede **um pulso** de rega em um vaso: o pedido leva só o número do vaso, e o ESP32 recusa, com o motivo na resposta, se a boia está baixa, se o sensor não tem leitura, se a umidade já está no limite de retorno, se há bomba ligada ou se o vaso foi regado manualmente há menos de 10 minutos. A duração é sempre a de um pulso normal e não pode vir de fora. Os dois podem ser removidos na compilação (`MC_COMANDO_REMOTO=0`). A rega automática continua decidida **no ESP32**, sem depender da nuvem. Detalhes em [docs/topicos-mqtt.md](docs/topicos-mqtt.md#rega-manual-comandoregar).
+No sentido contrário existem **dois tópicos**. O `comando/config` ajusta parâmetros de fora de casa: limites de umidade, tempos e habilitação de cada vaso, com a mesma validação da página local; não altera calibração nem rede. O `comando/regar` pede **um pulso** de rega em um vaso: o pedido leva só o número do vaso, e o ESP32 recusa, com o motivo na resposta, se a boia está baixa, se o vaso está desabilitado, em falha ou em ciclo, se o sensor não tem leitura, se há bomba ligada, se a umidade já está no limite de retorno ou se o vaso foi regado manualmente há menos de 10 minutos. A duração é sempre a de um pulso normal e não pode vir de fora. Os dois podem ser removidos na compilação (`MC_COMANDO_REMOTO=0`). A rega automática continua decidida **no ESP32**, sem depender da nuvem. Detalhes em [docs/topicos-mqtt.md](docs/topicos-mqtt.md#rega-manual-comandoregar).
 
 ### 7. Onde fica o broker?
 
@@ -156,7 +197,7 @@ Na VPS da Hetzner, no contêiner Mosquitto, porta **8883 com TLS** (certificado 
 
 ### 8. O que acontece quando a internet cai?
 
-Nada muda na irrigação: sensores, boia, decisão de rega, limites na NVS e página web local continuam funcionando. Telemetria e eventos são gravados em uma **fila no LittleFS** (até ~900 KiB: cerca de 3,5 dias com quatro vasos gravando a cada 10 min, além dos eventos) com horário do RTC.
+Nada muda na irrigação: sensores, boia, decisão de rega, limites na NVS e página web local continuam funcionando. Telemetria e eventos são gravados em uma **fila no LittleFS** (até ~900 KiB: cerca de 3,5 dias com quatro vasos gravando a cada 10 min, além dos eventos) com o horário da placa. Sem RTC, como no protótipo, a placa perde a hora certa se reiniciar sem internet.
 
 ```mermaid
 sequenceDiagram
@@ -165,7 +206,7 @@ sequenceDiagram
     participant F as Fila (LittleFS)
     participant M as Mosquitto
     participant I as InfluxDB
-    C->>F: grava evento com ts_ms do RTC
+    C->>F: grava evento com ts_ms da placa
     Note over F,M: internet fora: a fila cresce, a rega continua
     F-->>M: reconectou: publica QoS 1, em ordem
     M-->>F: PUBACK
@@ -185,7 +226,7 @@ consumo médio diário   = média dos últimos 7 dias completos
 dias restantes         = água útil restante ÷ consumo médio diário
 ```
 
-Sem vazão calibrada, sem volume informado ou com menos de 1 dia completo de histórico, a página e o Grafana mostram **"Autonomia indisponível: dados insuficientes"** com o motivo. É uma **estimativa** — não garante um número fixo de dias. Ver [docs/configuracao.md](docs/configuracao.md#reservatório-e-autonomia).
+Sem vazão calibrada, sem volume informado ou com menos de 1 dia completo de histórico, a página e o Grafana mostram **"Autonomia indisponível: dados insuficientes"** com o motivo. É uma estimativa e não garante um número fixo de dias. Ver [docs/configuracao.md](docs/configuracao.md#reservatório-e-autonomia).
 
 ### 10. Como configurar cada vaso?
 
@@ -195,7 +236,7 @@ De fora de casa, limites, tempos e habilitação podem ser ajustados por MQTT co
 
 ### 11. Como calibrar os sensores e as bombas?
 
-- **Sensor:** registrar a leitura (mV) no ar/solo seco e na água/solo encharcado e salvar como pontos seco/molhado — a página tem botões "usar leitura atual".
+- **Sensor:** registrar a leitura (mV) no ar/solo seco e na água/solo encharcado e salvar como pontos seco/molhado. A página tem botões "usar leitura atual".
 - **Bomba:** na página, ligar a bomba por um tempo fixo com a saída em um copo medidor, informar os mL medidos e a página calcula a vazão. Repetir 3× e usar a média.
 
 Passo a passo em [docs/calibracao.md](docs/calibracao.md).
@@ -287,15 +328,15 @@ flowchart LR
     style N fill:#fff4e5
 ```
 
-O código dos passos 1–13 já existe; o trabalho agora é validar cada um em bancada, nessa ordem. As datas estão em [docs/cronograma.md](docs/cronograma.md).
+Os passos 1 a 13 foram validados em bancada com dois canais, sem o RTC do passo 8. O passo 14, a queda de internet, faz parte do teste de 72 h. As datas estão em [docs/cronograma.md](docs/cronograma.md).
 
 ## Fora do MVP
 
-Cortina automatizada (Ropener), painel solar e bateria, reposição automática de água, aplicativo mobile, microSD, controle pelo Grafana e Node-RED, acionamento remoto de bomba com duração livre (o pedido de rega manual existe, mas com travas no firmware).
+Cortina automatizada (Ropener), painel solar e bateria, reposição automática de água, aplicativo nativo de celular (o app do projeto é uma aplicação web), microSD, controle pelo Grafana e Node-RED, acionamento remoto de bomba com duração livre (o pedido de rega manual existe, mas com travas no firmware).
 
 ## Avisos
 
-- Nunca ligue as bombas direto no GPIO — use o driver (ver [hardware/ligacoes.md](hardware/ligacoes.md)).
+- Nunca ligue as bombas direto no GPIO: use o driver (ver [hardware/ligacoes.md](hardware/ligacoes.md)).
 - A umidade exibida é **relativa à calibração**, não umidade volumétrica do solo.
 - Nenhuma afirmação de economia de água ou benefício agronômico é feita sem teste.
 - O protótipo depende de energia elétrica.
