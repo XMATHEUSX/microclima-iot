@@ -1,12 +1,12 @@
 # Fdb version 4
-["pdflatex"] 1796713673.3451 "/Users/xavier/dev/microclima-iot/docs/artigo/microclima.tex" "microclima.pdf" "microclima" 1796713673.45583 2
-  "/Users/xavier/dev/microclima-iot/docs/artigo/microclima.tex" 1796713672.78569 37444 1769beb129e74627e1ba2503fc3d352c ""
+["pdflatex"] 1796713743.34314 "/Users/xavier/dev/microclima-iot/docs/artigo/microclima.tex" "microclima.pdf" "microclima" 1796713743.45684 2
+  "/Users/xavier/dev/microclima-iot/docs/artigo/microclima.tex" 1796713742.7418 37398 daeeb870a2897981cb13ad76b12fb048 ""
   "/usr/local/texlive/2026basic/texmf-dist/web2c/texmf.cnf" 1770478701 43630 e9fa012910491fe5ae08a72c3c2997a7 ""
   "/usr/local/texlive/2026basic/texmf-var/web2c/pdftex/pdflatex.fmt" 1775654695 3636682 33e28418387d4cd2c8acd7d9eab90b65 ""
   "/usr/local/texlive/2026basic/texmf.cnf" 1772405582 628 bbc09d6d38872d53c11bb48dc9b14e88 ""
   "ifacconf.cls" 0 -1 0 ""
-  "microclima.aux" 1796713665.3446 32 3985256e7290058c681f74d7a3565a19 "pdflatex"
-  "microclima.tex" 1796713672.78569 37444 1769beb129e74627e1ba2503fc3d352c ""
+  "microclima.aux" 1796713735.34271 32 3985256e7290058c681f74d7a3565a19 "pdflatex"
+  "microclima.tex" 1796713742.7418 37398 daeeb870a2897981cb13ad76b12fb048 ""
   (generated)
   "microclima.aux"
   "microclima.log"
