@@ -256,7 +256,7 @@ No sentido contrário, a placa assina dois tópicos de comando: um para a mudan�
 
 \subsection{Camada de Plataforma}
 
-O servidor é uma máquina virtual em nuvem, com os serviços em contêineres Docker. O Mosquitto \citep{light2017} recebe as mensagens na porta 8883, com TLS, usuário e senha por cliente e uma lista de controle de acesso (ACL) por tópico: o ESP32 só publica nos seus tópicos, o Telegraf só lê e conexões anônimas são recusadas. O Telegraf converte as mensagens em pontos e os grava no InfluxDB \citep{influxdb} com o horário da placa, e não o da chegada. Assim os dados reenviados depois de uma queda ficam no instante correto, e um ponto reenviado sobrescreve o anterior em vez de duplicar. O InfluxDB foi escolhido por ser um banco de séries temporais, que é o formato desses dados. O Grafana \citep{grafana} apresenta um painel com 13 itens e avalia quatro regras de alerta: reservatório em nível baixo, dispositivo sem reportar há 15~min, vaso seco por 2~h e rega sem resposta.
+O servidor é uma máquina virtual em nuvem, com os serviços em contêineres Docker. O Mosquitto recebe as mensagens na porta 8883, com TLS, usuário e senha por cliente e uma lista de controle de acesso (ACL) por tópico: o ESP32 só publica nos seus tópicos, o Telegraf só lê e conexões anônimas são recusadas. O Telegraf converte as mensagens em pontos e os grava no InfluxDB com o horário da placa, e não o da chegada. Assim os dados reenviados depois de uma queda ficam no instante correto, e um ponto reenviado sobrescreve o anterior em vez de duplicar. O InfluxDB foi escolhido por ser um banco de séries temporais, que é o formato desses dados. O Grafana apresenta um painel com 13 itens e avalia quatro regras de alerta: reservatório em nível baixo, dispositivo sem reportar há 15~min, vaso seco por 2~h e rega sem resposta.
 
 \subsection{Camada de Aplicação}
 
@@ -448,21 +448,6 @@ Banks, A. and Gupta, R. (eds.) (2014).
 Espressif Systems (2026).
 \newblock {\em ESP-IDF Programming Guide: Over the air updates (OTA)}.
 \newblock \url{https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html}. Acesso em 7 dez. 2026.
-
-\bibitem[Grafana Labs(2026)]{grafana}
-Grafana Labs (2026).
-\newblock {\em Grafana documentation}.
-\newblock \url{https://grafana.com/docs/grafana/latest/}. Acesso em 7 dez. 2026.
-
-\bibitem[InfluxData(2026)]{influxdb}
-InfluxData (2026).
-\newblock {\em InfluxDB OSS v2 documentation}.
-\newblock \url{https://docs.influxdata.com/influxdb/v2/}. Acesso em 7 dez. 2026.
-
-\bibitem[Light(2017)]{light2017}
-Light, R.~A. (2017).
-\newblock Mosquitto: server and client implementation of the MQTT protocol.
-\newblock {\em Journal of Open Source Software}, 2(13), 265.
 
 \end{thebibliography}
 
