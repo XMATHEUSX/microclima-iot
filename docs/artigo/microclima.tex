@@ -100,7 +100,7 @@ A Figura~\ref{fig:camadas} organiza o sistema nas quatro camadas de uma arquitet
 \end{center}
 \end{figure}
 
-Três decisões de projeto explicam essa divisão. A rega é decidida no ESP32, chamado daqui em diante de placa: o servidor recebe os dados e pode enviar um pedido com o número do vaso, mas não aciona bomba, e a duração do pulso e as proteções ficam no firmware. O celular não se conecta ao broker. Entre o aplicativo e o MQTT há um \emph{backend} no servidor, de modo que a senha do broker não fica guardada no aparelho e todo pedido passa por um login. Por fim, a placa não aceita conexões vindas da internet: ela mesma abre a conexão com o broker, a página local de configuração só existe dentro da rede de casa e não é preciso abrir portas no roteador.
+Três decisões de projeto explicam essa divisão. A rega é decidida no ESP32, chamado daqui em diante de placa: o servidor recebe os dados e pode enviar um pedido com o número do vaso, mas não aciona bomba, e a duração do pulso e as proteções ficam no firmware. O celular não se conecta ao broker, o servidor que distribui as mensagens do protocolo MQTT (\emph{Message Queuing Telemetry Transport}). Entre o aplicativo e o broker há um \emph{backend} no servidor, de modo que a senha do broker não fica guardada no aparelho e todo pedido passa por um login. Por fim, a placa não aceita conexões vindas da internet: ela mesma abre a conexão com o broker, a página local de configuração só existe dentro da rede de casa e não é preciso abrir portas no roteador.
 
 \subsection{Camada de Dispositivos}
 
@@ -164,9 +164,9 @@ Peças impressas & cabeça modular do vaso; caixa da eletrônica \\ \hline
 \end{center}
 \end{table}
 
-O sensor de umidade é capacitivo, e não resistivo, porque os eletrodos não ficam expostos ao solo e não sofrem corrosão. Os dois sensores estão em entradas do conversor ADC1 do ESP32, já que as do ADC2 perdem a leitura com o Wi-Fi ligado. A boia existe porque uma bomba submersível se danifica quando funciona a seco; ela informa apenas nível normal ou baixo, sem medir volume.
+O sensor de umidade é capacitivo, e não resistivo, porque os eletrodos não ficam expostos ao solo e não sofrem corrosão. Os dois sensores estão em entradas do conversor analógico-digital ADC1 do ESP32, já que as do ADC2 perdem a leitura com o Wi-Fi ligado. A boia existe porque uma bomba submersível se danifica quando funciona a seco; ela informa apenas nível normal ou baixo, sem medir volume.
 
-No módulo de relés, o jumper entre VCC e JD-VCC foi removido. As bobinas recebem 5~V da fonte das bombas, pelo JD-VCC, e o GPIO~27 alimenta somente os optoacopladores das entradas, que consomem menos de 10~mA. Assim as entradas trabalham em 3,3~V, o nível do ESP32, e durante o \emph{boot} o pino está desligado, de modo que nenhum relé fecha antes de o firmware assumir o controle.
+No módulo de relés, o jumper entre VCC e JD-VCC foi removido. As bobinas recebem 5~V da fonte das bombas, pelo JD-VCC, e o pino de entrada e saída GPIO~27 alimenta somente os optoacopladores das entradas, que consomem menos de 10~mA. Assim as entradas trabalham em 3,3~V, o nível do ESP32, e durante o \emph{boot} o pino está desligado, de modo que nenhum relé fecha antes de o firmware assumir o controle.
 
 O sensor capacitivo entrega uma tensão que diminui quando o solo fica mais úmido. A cada 2~s o firmware toma a mediana de 15 amostras do conversor analógico-digital e a converte em umidade relativa à calibração:
 \begin{equation}
@@ -235,7 +235,7 @@ em que $V_{\mathrm{ref}}$ é o volume informado no abastecimento e $V_{\mathrm{r
 
 \subsection{Camada de Conectividade}
 
-O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311} com TLS para o broker, com usuário e senha próprios. O MQTT foi escolhido porque a conexão parte da placa e porque o QoS~1 confirma a entrega: uma mensagem só sai da fila local depois da confirmação do broker. A telemetria, os eventos e o estado são publicados em JSON, e cada mensagem leva o horário da placa, obtido por NTP. A umidade de cada vaso é publicada a cada 60~s no tópico \cod{.../vaso/<n>/umidade}, sob o prefixo \cod{microclima/irrigacao}, em mensagens com o formato a seguir, mostrado com parte dos campos e com valores de exemplo:
+O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311} com TLS (\emph{Transport Layer Security}) para o broker, com usuário e senha próprios. O MQTT foi escolhido porque a conexão parte da placa e porque o nível 1 de qualidade de serviço (QoS~1) confirma a entrega: uma mensagem só sai da fila local depois da confirmação do broker. A telemetria, os eventos e o estado são publicados em JSON, e cada mensagem leva o horário da placa, obtido por NTP (\emph{Network Time Protocol}). A umidade de cada vaso é publicada a cada 60~s no tópico \cod{.../vaso/<n>/umidade}, sob o prefixo \cod{microclima/irrigacao}, em mensagens com o formato a seguir, mostrado com parte dos campos e com valores de exemplo:
 
 {\footnotesize
 \begin{verbatim}
@@ -248,7 +248,7 @@ O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311
 \end{verbatim}
 }
 
-\noindent O campo \texttt{limite\_retorno} é o limite de recuperação. O tópico de estado usa mensagem retida e \emph{Last Will}, para que o servidor saiba quando a placa cai. Quando a rede ou o broker estão fora do ar, as mensagens são gravadas em arquivos na memória \emph{flash} do ESP32, em uma fila com rotação limitada a 900~KiB, e enviadas na reconexão.
+\noindent O campo \texttt{limite\_retorno} é o limite de recuperação. O tópico de estado usa mensagem retida e mensagem de última vontade (\emph{Last Will}), para que o servidor saiba quando a placa cai. Quando a rede ou o broker estão fora do ar, as mensagens são gravadas em arquivos na memória \emph{flash} do ESP32, em uma fila com rotação limitada a 900~KiB, e enviadas na reconexão.
 
 No sentido contrário, a placa assina dois tópicos de comando: um para a mudança de limites e outro para o pedido de rega. O pedido de rega é avaliado com o estado do instante, e a resposta traz o aceite ou o motivo da recusa. Para um vaso que existe, são oito motivos, verificados em ordem: primeiro os que protegem o equipamento (boia baixa, vaso desabilitado, sensor inválido, vaso em falha ou em ciclo, bomba ocupada) e por último a umidade já suficiente e o intervalo mínimo de 10~min entre duas regas manuais do mesmo vaso.
 
@@ -260,7 +260,7 @@ O servidor é uma máquina virtual em nuvem, com os serviços em contêineres Do
 
 \subsection{Camada de Aplicação}
 
-O aplicativo é uma aplicação web progressiva, servida por HTTPS e protegida por login. Ele mostra o estado dos vasos, do reservatório e da placa, o gráfico de umidade das últimas 24~h e as regas do dia, e permite mudar os dois limites de cada vaso e pedir uma rega. Os alertas do Grafana chegam ao celular como notificações do próprio aplicativo. A página local do ESP32 serve para a calibração dos sensores e das bombas, a configuração da rede e a atualização do firmware.
+O aplicativo é uma aplicação web progressiva (PWA), servida por HTTPS e protegida por login. Ele mostra o estado dos vasos, do reservatório e da placa, o gráfico de umidade das últimas 24~h e as regas do dia, e permite mudar os dois limites de cada vaso e pedir uma rega. Os alertas do Grafana chegam ao celular como notificações do próprio aplicativo. A página local do ESP32 serve para a calibração dos sensores e das bombas, a configuração da rede e a atualização do firmware.
 
 \begin{figure*}[t]
 \begin{center}
