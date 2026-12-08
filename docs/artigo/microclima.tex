@@ -352,7 +352,7 @@ Os dois sensores foram gravados com 2700~mV no ar e 1100~mV na água. A vazão m
 
 A Tabela~\ref{tab:bancada} resume os testes de bancada. No teste da boia, além do bloqueio das bombas, a notificação de nível baixo chegou ao tablet em que o aplicativo estava instalado.
 
-A Tabela~\ref{tab:eventos} traz a contagem dos eventos gravados no banco de dados no dia dos testes. Os eventos de falha de sensor correspondem aos momentos em que os sensores foram desconectados durante a montagem, e as 74 inicializações incluem os reinícios discutidos na Seção~\ref{sec:problemas}.
+A Tabela~\ref{tab:eventos} traz a contagem dos eventos gravados no banco de dados no dia dos testes. Os eventos de falha de sensor correspondem aos momentos em que os sensores foram desconectados durante a montagem, e as 74 inicializações são as que chegaram ao banco de dados. O contador da própria placa registrou muito mais reinícios, discutidos na Seção~\ref{sec:problemas}.
 
 A Figura~\ref{fig:umidade} é uma captura do painel do Grafana, com a umidade dos dois vasos e os acionamentos ao longo do dia. Cada grupo de regas é seguido de uma subida da umidade. Os dois vales do vaso~1, perto das 11h e das 14h, são momentos em que o sensor foi tirado do solo durante a montagem; as regas pedidas pelo aplicativo, à tarde, foram feitas com o limite de recuperação elevado de propósito. Pelo mesmo motivo, a diferença entre ciclos iniciados e concluídos na Tabela~\ref{tab:eventos} não permite concluir sobre a resposta do solo.
 
@@ -412,7 +412,7 @@ Os resultados têm as seguintes limitações:
 \item a umidade é relativa à calibração, e não a umidade volumétrica do solo;
 \item a boia só distingue nível normal de nível baixo, e a autonomia depende da vazão calibrada;
 \item a montagem tem dois vasos; os quatro canais só foram exercitados nos testes unitários;
-\item o funcionamento sem internet por período longo e o bloqueio de um vaso que não responde à rega estão cobertos por teste unitário, mas não foram provocados na bancada;
+\item o funcionamento sem internet por período longo ainda não foi testado, e o bloqueio de um vaso que não responde à rega só foi verificado por teste unitário;
 \item o corte da bomba pela boia durante um pulso não foi medido, só o bloqueio antes da rega;
 \item sem relógio de tempo real, a placa fica sem a hora certa se reiniciar sem internet;
 \item os testes de bomba valem para a placa alimentada pelo USB e as bombas em fonte própria;
@@ -427,7 +427,7 @@ Os resultados têm as seguintes limitações:
 
 O protótipo cumpre os objetivos que já foram testados. Ele rega somente o vaso que precisa, com limites próprios, respeita a boia e guarda a configuração. Os dados chegam ao servidor, ao painel e ao aplicativo, e os pedidos vindos de fora são atendidos sem contornar as proteções locais. Falta o sexto objetivo: a comparação entre o consumo estimado e o medido depende do teste de 72 horas, ainda em andamento.
 
-No dia dos testes, com dezenas de reinícios, duas trocas de firmware e uma falha de alimentação, nenhuma bomba ficou ligada além do pulso configurado. Em troca, o firmware ficou maior, porque a configuração e a fila de mensagens precisam ficar no dispositivo. A alimentação se mostrou o ponto mais frágil da montagem.
+No dia dos testes, com o laço de reinícios, duas trocas de firmware e uma falha de alimentação, nenhuma bomba ficou ligada além do pulso configurado. Em troca, o firmware ficou maior, porque a configuração e a fila de mensagens precisam ficar no dispositivo. A alimentação se mostrou o ponto mais frágil da montagem.
 
 Para a continuidade do trabalho, os passos previstos são: medir a tensão de alimentação com instrumento e dimensionar a fonte e o capacitor de desacoplamento; repetir a medição de vazão das bombas; instalar o relógio de tempo real; ampliar a montagem para os quatro canais; e substituir a boia por um sensor de nível contínuo, para que a autonomia deixe de depender só da estimativa. Na manutenção, o usuário precisa reabastecer o balde e informar o volume; convém refazer a calibração dos sensores quando o substrato for trocado.
 
