@@ -401,7 +401,7 @@ O segundo estava na rega automática. A primeira leitura do sensor capacitivo de
 
 \begin{figure}[tb]
 \begin{center}
-\includegraphics[width=6.3cm]{pagina-local.jpg}
+\includegraphics[width=6cm]{pagina-local.jpg}
 \caption{Página local do ESP32 em 08/12/2026, durante o teste de 72 horas: leitura e limites dos dois vasos e os parâmetros gerais do controle.}
 \label{fig:local}
 \end{center}
@@ -438,7 +438,7 @@ Dos seis objetivos, quatro foram verificados na bancada. O protótipo rega somen
 
 Durante o laço de reinícios, as trocas de firmware e a falha de alimentação do dia dos testes, nenhuma bomba ficou ligada além do pulso configurado. Manter a decisão na placa tem um custo: o firmware fica mais complexo, porque precisa guardar a configuração e a fila de mensagens. O principal problema em aberto é a alimentação da placa (Seção~\ref{sec:problemas}).
 
-Os próximos passos são: medir a tensão de alimentação com instrumento e dimensionar a fonte e o capacitor de desacoplamento; instalar o relógio de tempo real; ampliar a montagem para os quatro canais; e substituir a boia por um sensor de nível contínuo.
+Os próximos passos são: medir a tensão de alimentação com instrumento e dimensionar a fonte; instalar o relógio de tempo real e os sensores de temperatura, umidade do ar e luminosidade já adquiridos (SHT31 e BH1750), que o firmware já lê; ampliar a montagem para os quatro canais; e substituir a boia por um sensor de nível contínuo.
 
 \newpage % referências inteiras na segunda coluna da última página
 \begin{thebibliography}{xx}
