@@ -175,7 +175,7 @@ u = 100\,\frac{V_{\mathrm{seco}} - V}{V_{\mathrm{seco}} - V_{\mathrm{molhado}}},
 \end{equation}
 em que $V$ é a tensão lida, em mV, e $V_{\mathrm{seco}}$ e $V_{\mathrm{molhado}}$ são as tensões gravadas com o sensor no ar e na água. O resultado, em \%, é limitado à faixa de 0 a 100. Leituras fora da faixa de 150 a 3150~mV são tratadas como fio solto ou curto-circuito, e o vaso deixa de ser regado até que a leitura volte a ser válida.
 
-O firmware pode ser atualizado pela rede local (OTA, do inglês \emph{over-the-air}), a partir da página web da própria placa. O envio exige a senha de administrador e é recusado enquanto houver bomba ligada. O firmware novo fica em período de teste: se ficar 60~s em execução com sinal de vida pela rede, é confirmado; se passar 5~min sem rede ou reiniciar antes da confirmação, a placa volta sozinha ao firmware anterior. A reversão usa o mecanismo do ESP-IDF \citep{espidf}.
+O firmware pode ser atualizado pela rede local (OTA, do inglês \emph{over-the-air}), a partir da página web da própria placa. O envio exige a senha de administrador e é recusado enquanto houver bomba ligada. A memória da placa tem duas partições de aplicação: o firmware novo é gravado na que está livre, e o anterior continua na outra. Na primeira inicialização, o firmware novo fica em período de teste: se ficar 60~s em execução com sinal de vida pela rede, ele se marca como válido; se passar 5~min sem rede ou reiniciar antes disso, o carregador de inicialização volta a usar a partição anterior. Esse esquema de duas partições e de confirmação é o do ESP-IDF \citep{espidf}.
 
 \subsection{Controle da rega e estimativa da água}
 
