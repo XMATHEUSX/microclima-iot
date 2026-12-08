@@ -68,7 +68,7 @@ O Microclima atende quem cultiva poucos vasos em casa e quer manter a umidade de
 
 O trabalho se limita a até quatro vasos com um reservatório compartilhado e alimentação pela tomada; o protótipo avaliado tem dois vasos. Ficam fora do escopo a operação por bateria, a reposição automática de água, a medição contínua do nível do reservatório e qualquer avaliação de economia de água ou de efeito sobre as plantas.
 
-O código, as instruções de montagem e os registros dos testes estão no repositório \url{https://github.com/XMATHEUSX/microclima-iot}. O firmware foi corrigido e regravado ao longo do dia dos testes de bancada. A versão final, que também é a do teste de 72 horas, é a \cod{0.9.0+4a09e89}, em que o sufixo é o \emph{commit} do repositório do qual o firmware foi compilado.
+O código, as instruções de montagem e os registros dos testes estão no repositório \url{https://github.com/XMATHEUSX/microclima-iot}. A versão do firmware no fim dos testes de bancada, que é também a do teste de 72 horas, é a \cod{0.9.0+4a09e89}, em que o sufixo é o \emph{commit} do repositório do qual o firmware foi compilado.
 
 %===============================================================================
 \section{Materiais e métodos}
@@ -177,7 +177,7 @@ em que $V$ é a tensão lida, em mV, e $V_{\mathrm{seco}}$ e $V_{\mathrm{molhado
 
 O firmware pode ser atualizado pela rede local (OTA, do inglês \emph{over-the-air}), a partir da página web da própria placa. O envio exige a senha de administrador e é recusado enquanto houver bomba ligada. O firmware novo fica em período de teste: se ficar 60~s em execução com sinal de vida pela rede, é confirmado; se passar 5~min sem rede ou reiniciar antes da confirmação, a placa volta sozinha ao firmware anterior. A reversão usa o mecanismo do ESP-IDF \citep{espidf}.
 
-\subsection{Controle da rega}
+\subsection{Controle da rega e estimativa da água}
 
 A Figura~\ref{fig:estados} mostra a máquina de estados executada para cada vaso. Quando a umidade cai abaixo do limite seco, o vaso entra na fila; as bombas ligam uma por vez, em pulsos curtos, e depois de cada pulso o firmware espera a água se espalhar antes de medir de novo. A rega termina quando a umidade alcança o limite de recuperação, que é maior que o limite seco. A diferença entre os dois limites é a histerese que evita o liga-desliga em torno de um único valor.
 
@@ -205,13 +205,13 @@ A Figura~\ref{fig:estados} mostra a máquina de estados executada para cada vaso
 \end{center}
 \end{figure}
 
-Nos testes, o pulso foi de 2~s no vaso~1 e de 1,5~s no vaso~2, cuja bomba tem o tempo máximo configurado nesse valor, e a espera de estabilização foi de 300~s. Na bancada, os limites foram de 45~\% e 65~\% no vaso~1 e de 30~\% e 50~\% no vaso~2. Às 14h53 as plantas trocaram de vaso, e o teste de 72 horas começou com 30~\% e 50~\% no vaso~1 e 45~\% e 65~\% no vaso~2. A lógica de decisão é escrita em funções que não dependem do \emph{hardware}, o que permite testá-la no computador.
+A lógica de decisão é escrita em funções que não dependem do \emph{hardware}, o que permite testá-la no computador.
 
 Uma bomba ligada por engano esvazia o reservatório ou encharca um vaso. Por isso, o firmware tem várias proteções, listadas na Tabela~\ref{tab:seguranca} da mais interna para a mais externa.
 
 \begin{table}[tb]
 \begin{center}
-\caption{Camadas de proteção do firmware.}
+\caption{Proteções do firmware.}
 \label{tab:seguranca}
 \begin{tabular}{p{2.9cm}p{4.9cm}}
 \hline
@@ -233,7 +233,7 @@ O consumo de água é estimado a partir da vazão calibrada de cada bomba e do t
 V_{\mathrm{util}} = V_{\mathrm{ref}} - V_{\mathrm{res}} - \sum_i q_i\,t_i ,
 \label{eq:agua}
 \end{equation}
-em que $V_{\mathrm{ref}}$ é o volume informado no abastecimento e $V_{\mathrm{res}}$ é a reserva que fica abaixo da boia. A autonomia, em dias, é a razão entre $V_{\mathrm{util}}$ e o consumo médio diário dos últimos dias completos, até o máximo de sete. Com menos de um dia completo de histórico, o sistema informa que a autonomia está indisponível.
+em que $V_{\mathrm{ref}}$ é o volume informado no abastecimento e $V_{\mathrm{res}}$ é a reserva que fica abaixo da boia. A autonomia, em dias, é a razão entre $V_{\mathrm{util}}$ e o consumo médio diário dos últimos dias completos, até o máximo de sete. Com menos de um dia completo de histórico, o sistema informa que a autonomia está indisponível. A cada abastecimento, o usuário informa o volume pela página local.
 
 \subsection{Camada de Conectividade}
 
@@ -280,11 +280,11 @@ Os testes foram feitos em quatro níveis:
 \begin{enumerate}
 \item testes unitários da lógica de decisão, executados no computador: 55 casos que cobrem a conversão do sensor, a boia, a máquina de estados, a rega manual com cada motivo de recusa, a autonomia e a validação da configuração;
 \item testes da plataforma sem a placa: regras de acesso do broker e o caminho das mensagens até o banco de dados;
-\item testes de bancada com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; os pedidos pelo aplicativo foram feitos pela rede de casa e pela rede móvel.
+\item testes de bancada com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; os pedidos pelo aplicativo foram feitos pela rede de casa e pela rede móvel. O pulso foi de 2~s no vaso~1 e de 1,5~s no vaso~2, cuja bomba tem o tempo máximo configurado nesse valor, e a espera de estabilização foi de 300~s. Os limites foram de 45~\% e 65~\% no vaso~1 e de 30~\% e 50~\% no vaso~2. Às 14h53 as plantas trocaram de vaso, e o teste de 72 horas começou com 30~\% e 50~\% no vaso~1 e 45~\% e 65~\% no vaso~2.
 \item teste de 72 horas, iniciado em 7 de dezembro às 15h08, com o sistema regando os dois vasos sem intervenção e a medição diária do volume do reservatório. Os critérios são: nenhuma rega manual necessária, nenhuma bomba ligada com a boia baixa, dados sem lacunas além das quedas registradas e o erro entre o volume estimado e o medido registrado e discutido.
 \end{enumerate}
 
-Cada teste de bancada foi registrado em um arquivo de evidência no repositório, com o \emph{commit} testado, os passos, o resultado obtido e as limitações. Os números da Seção~\ref{sec:resultados} foram obtidos de três fontes: os eventos gravados no InfluxDB, as respostas da interface HTTP da própria placa e o texto da porta serial.
+Cada teste de bancada foi registrado em um arquivo de evidência no repositório, com o \emph{commit} testado, os passos, o resultado obtido e as limitações. O firmware foi corrigido e regravado ao longo desse dia, e cada registro indica a versão usada. Os números da Seção~\ref{sec:resultados} foram obtidos de três fontes: os eventos gravados no InfluxDB, as respostas da interface HTTP da própria placa e o texto da porta serial.
 
 %===============================================================================
 \section{Resultados e discussão}
@@ -335,7 +335,7 @@ Inicialização & & & 74 \\ \hline
 
 \subsection{Protótipo construído}
 
-A Figura~\ref{fig:fotos} mostra o protótipo montado. Os dois vasos recebem a cabeça modular, que segura o sensor e a saída de água. As duas bombas e a boia ficam dentro do reservatório, e a caixa impressa abriga o ESP32, a protoboard e o módulo de relés.
+A Figura~\ref{fig:fotos} mostra o protótipo montado: os dois vasos com a cabeça modular, o reservatório com as bombas e a boia, e a caixa impressa com a eletrônica.
 
 \subsection{Testes unitários e da plataforma}
 
@@ -352,8 +352,6 @@ A Tabela~\ref{tab:bancada} resume os testes de bancada. No teste da boia, além 
 A Tabela~\ref{tab:eventos} traz a contagem dos eventos gravados no banco de dados no dia dos testes. Os eventos de falha de sensor correspondem aos momentos em que os sensores foram desconectados durante a montagem, e as 74 inicializações são as que chegaram ao banco de dados. O contador da própria placa registrou muito mais reinícios, discutidos na Seção~\ref{sec:problemas}.
 
 A Figura~\ref{fig:umidade} é uma captura do painel do Grafana, com a umidade dos dois vasos e os acionamentos ao longo do dia. Cada grupo de regas é seguido de uma subida da umidade. Os dois vales do vaso~1, perto das 11h e das 14h, são momentos em que o sensor foi tirado do solo durante a montagem; as regas pedidas pelo aplicativo, à tarde, foram feitas com o limite de recuperação elevado de propósito. Pelo mesmo motivo, a diferença entre ciclos iniciados e concluídos na Tabela~\ref{tab:eventos} não permite concluir sobre a resposta do solo.
-
-No alto da Figura~\ref{fig:umidade}, o painel mostra a autonomia como indisponível, com o motivo ``dados insuficientes: histórico de consumo curto''. A autonomia é a água útil dividida pelo consumo médio dos dias completos, e em 7 de dezembro não havia nenhum: o volume do reservatório e a vazão das bombas foram informados nesse mesmo dia. Sem um dia completo de consumo não existe média, e a placa informa o motivo em vez de calcular um número a partir de poucas horas de teste.
 
 \begin{figure*}[t]
 \begin{center}
@@ -399,9 +397,11 @@ O segundo estava na rega automática. A primeira leitura do sensor capacitivo de
 
 Por último, um firmware enviado por OTA durante o laço de reinícios não permaneceu na placa: como não completava 60~s de execução, não era confirmado, e a placa voltava à versão anterior. A reversão automática funcionou como projetado, mas atrapalhou o diagnóstico naquele momento.
 
-\subsection{Teste de 72 horas}
+\subsection{Consumo de água e teste de 72 horas}
 
 O teste de 72 horas começou em 7 de dezembro às 15h08, com a água útil estimada pela Equação~(\ref{eq:agua}) em 1842~mL, isto é, 3000~mL informados, menos 300~mL de reserva e 858~mL consumidos nos testes do dia. Somada a reserva, a placa estimava 2142~mL no reservatório. Uma medição feita às 18h58 do mesmo dia, sem nenhuma rega nesse intervalo, encontrou 2120~mL: 22~mL a menos, um erro de 1,0~\% em relação ao volume medido. A placa deixou de contar 15 acionamentos, feitos antes de a vazão ser gravada, mas a água bombeada neles foi devolvida ao reservatório, e por isso eles não aparecem como diferença na medição.
+
+No alto da Figura~\ref{fig:umidade}, o painel mostra a autonomia como indisponível, com o motivo ``dados insuficientes: histórico de consumo curto''. A autonomia é a água útil dividida pelo consumo médio dos dias completos, e em 7 de dezembro não havia nenhum: o volume do reservatório e a vazão das bombas foram informados nesse mesmo dia. Sem um dia completo de consumo não existe média, e a placa informa o motivo em vez de calcular um número a partir de poucas horas de teste.
 
 Quando este artigo foi escrito, o teste estava nas primeiras horas, e por isso não há aqui resultado de autonomia nem a comparação do consumo estimado com o medido ao longo dos dias. O teste também inclui uma interrupção de internet de 1~h, para observar a rega sem rede e o reenvio dos dados. O resultado completo ficará registrado no repositório.
 
@@ -413,10 +413,10 @@ Os resultados têm as seguintes limitações:
 \item a umidade é relativa à calibração, e não a umidade volumétrica do solo;
 \item a boia só distingue nível normal de nível baixo, e a autonomia depende da vazão calibrada;
 \item a montagem tem dois vasos; os quatro canais só foram exercitados nos testes unitários;
-\item a rega sem conexão foi observada uma única vez, por cerca de 5~min e sem registro do horário; uma interrupção longa e o reenvio dos dados fazem parte do teste de 72 horas;
+\item a rega sem conexão foi observada uma única vez, por cerca de 5~min; a interrupção longa faz parte do teste de 72 horas;
 \item o bloqueio de um vaso que não responde à rega só foi verificado por teste unitário;
 \item o corte da bomba pela boia durante um pulso não foi medido, só o bloqueio antes da rega;
-\item sem relógio de tempo real, a placa fica sem a hora certa se reiniciar sem internet;
+\item sem relógio de tempo real, a placa perde a hora se reiniciar sem internet;
 \item os testes de bomba valem para a placa alimentada pelo USB e as bombas em fonte própria;
 \item a senha da página local trafega sem criptografia na rede de casa, e a imagem do firmware não é assinada.
 \end{itemize}
@@ -430,7 +430,7 @@ Dos seis objetivos, quatro foram verificados na bancada. O protótipo rega somen
 
 Durante o laço de reinícios, as trocas de firmware e a falha de alimentação do dia dos testes, nenhuma bomba ficou ligada além do pulso configurado. Manter a decisão na placa tem um custo: o firmware fica mais complexo, porque precisa guardar a configuração e a fila de mensagens. O principal problema em aberto é a alimentação da placa (Seção~\ref{sec:problemas}).
 
-Para a continuidade do trabalho, os passos previstos são: medir a tensão de alimentação com instrumento e dimensionar a fonte e o capacitor de desacoplamento; repetir a medição de vazão das bombas; instalar o relógio de tempo real; ampliar a montagem para os quatro canais; e substituir a boia por um sensor de nível contínuo, para que a autonomia deixe de depender só da estimativa. Na manutenção, o usuário precisa reabastecer o reservatório e informar o volume; convém refazer a calibração dos sensores quando o substrato for trocado.
+Os próximos passos são: medir a tensão de alimentação com instrumento e dimensionar a fonte e o capacitor de desacoplamento; repetir a medição de vazão das bombas; instalar o relógio de tempo real; ampliar a montagem para os quatro canais; e substituir a boia por um sensor de nível contínuo.
 
 \begin{thebibliography}{xx}
 
