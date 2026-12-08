@@ -166,7 +166,7 @@ Peças impressas & cabeça modular do vaso; caixa da eletrônica \\ \hline
 
 O sensor de umidade é capacitivo, e não resistivo, porque os eletrodos não ficam expostos ao solo e não sofrem corrosão. Os dois sensores estão em entradas do conversor ADC1 do ESP32, já que as do ADC2 perdem a leitura com o Wi-Fi ligado. A boia existe porque uma bomba submersível se danifica quando funciona a seco; ela informa apenas nível normal ou baixo, sem medir volume.
 
-No módulo de relés, o jumper entre VCC e JD-VCC foi removido. As bobinas recebem 5~V pelo JD-VCC, e o GPIO~27 alimenta somente os optoacopladores das entradas, que consomem menos de 10~mA. Assim as entradas trabalham em 3,3~V, o nível do ESP32, e durante o \emph{boot} o pino está desligado, de modo que nenhum relé fecha antes de o firmware assumir o controle.
+No módulo de relés, o jumper entre VCC e JD-VCC foi removido. As bobinas recebem 5~V da fonte das bombas, pelo JD-VCC, e o GPIO~27 alimenta somente os optoacopladores das entradas, que consomem menos de 10~mA. Assim as entradas trabalham em 3,3~V, o nível do ESP32, e durante o \emph{boot} o pino está desligado, de modo que nenhum relé fecha antes de o firmware assumir o controle.
 
 O sensor capacitivo entrega uma tensão que diminui quando o solo fica mais úmido. A cada 2~s o firmware toma a mediana de 15 amostras do conversor analógico-digital e a converte em umidade relativa à calibração:
 \begin{equation}
