@@ -66,6 +66,8 @@ O Microclima atende quem cultiva poucos vasos em casa e quer manter a umidade de
 \item estimar o consumo de água e comparar a estimativa com o volume medido.
 \end{enumerate}
 
+O trabalho se limita a até quatro vasos com um reservatório compartilhado e alimentação pela tomada; o protótipo avaliado tem dois vasos. Ficam fora do escopo a operação por bateria, a reposição automática de água, a medição contínua do nível do reservatório e qualquer avaliação de economia de água ou de efeito sobre as plantas.
+
 O código, as instruções de montagem e os registros dos testes estão no repositório \url{https://github.com/XMATHEUSX/microclima-iot}. Os testes de bancada descritos aqui foram feitos com o firmware na versão \cod{0.9.0+4a09e89}, em que o sufixo é o \emph{commit} do repositório do qual o firmware foi compilado.
 
 %===============================================================================
@@ -166,6 +168,8 @@ Peças impressas & cabeça modular do vaso; caixa da eletrônica \\ \hline
 \end{center}
 \end{table}
 
+O sensor de umidade é capacitivo, e não resistivo, porque os eletrodos não ficam expostos ao solo e não sofrem corrosão. Os dois sensores estão em entradas do conversor ADC1 do ESP32, já que as do ADC2 perdem a leitura com o Wi-Fi ligado. A boia existe porque uma bomba submersível se danifica quando funciona a seco; ela informa apenas nível normal ou baixo, sem medir volume.
+
 O sensor capacitivo entrega uma tensão que diminui quando o solo fica mais úmido. A cada 2~s o firmware toma a mediana de 15 amostras do conversor analógico-digital e a converte em umidade relativa à calibração:
 \begin{equation}
 u = 100\,\frac{V_{\mathrm{seco}} - V}{V_{\mathrm{seco}} - V_{\mathrm{molhado}}},
@@ -232,7 +236,20 @@ em que $V_{\mathrm{ref}}$ é o volume informado no abastecimento e $V_{\mathrm{r
 
 \subsection{Camada de Conectividade}
 
-O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311} com TLS para o broker, com usuário e senha próprios. A telemetria, os eventos e o estado são publicados em JSON com QoS~1, e cada mensagem leva o horário do dispositivo, obtido por NTP. Quando a rede ou o broker estão fora do ar, as mensagens são gravadas em arquivos na memória \emph{flash} do ESP32, em uma fila com rotação limitada a 900~KiB, e enviadas na reconexão.
+O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311} com TLS para o broker, com usuário e senha próprios. O MQTT foi escolhido porque a conexão parte da placa e porque o QoS~1 confirma a entrega: uma mensagem só sai da fila local depois da confirmação do broker. A telemetria, os eventos e o estado são publicados em JSON, e cada mensagem leva o horário do dispositivo, obtido por NTP. A umidade de cada vaso é publicada a cada 60~s no tópico \cod{microclima/irrigacao/vaso/<n>/umidade}, em mensagens como a seguinte, mostrada com parte dos campos:
+
+{\footnotesize
+\begin{verbatim}
+{"device_id":"esp32-irrigacao-01",
+ "ts_ms":1790177400000,"vaso_id":1,
+ "umidade":42.7,"leitura_mv":1893,
+ "sensor_ok":true,"limite_seco":35,
+ "limite_retorno":55,"boia":"normal",
+ "estado":"ocioso"}
+\end{verbatim}
+}
+
+\noindent O tópico de estado usa mensagem retida e \emph{Last Will}, para que o servidor saiba quando o dispositivo cai. Quando a rede ou o broker estão fora do ar, as mensagens são gravadas em arquivos na memória \emph{flash} do ESP32, em uma fila com rotação limitada a 900~KiB, e enviadas na reconexão.
 
 No sentido contrário, o dispositivo assina dois tópicos de comando: um para a mudança de limites e outro para o pedido de rega. O pedido de rega é avaliado com o estado do instante, e a resposta traz o aceite ou o motivo da recusa. São oito motivos, verificados em ordem: primeiro os que protegem o equipamento (boia baixa, vaso desabilitado, sensor inválido, vaso em falha ou em ciclo, bomba ocupada) e por último a umidade já suficiente e o intervalo mínimo de 10~min entre duas regas manuais do mesmo vaso.
 
@@ -240,7 +257,7 @@ O firmware pode ser atualizado pela rede local (OTA, do inglês \emph{over-the-a
 
 \subsection{Camada de Plataforma}
 
-O servidor é uma máquina virtual com os serviços em contêineres Docker. O Mosquitto \citep{light2017} recebe as mensagens na porta 8883, com TLS, usuário e senha por cliente e uma lista de controle de acesso (ACL) por tópico: o ESP32 só publica nos seus tópicos, o Telegraf só lê e conexões anônimas são recusadas. O Telegraf converte as mensagens em pontos e os grava no InfluxDB \citep{influxdb} com o horário do dispositivo, e não o da chegada, para que os dados reenviados depois de uma queda fiquem no instante correto. O Grafana \citep{grafana} apresenta um painel com 13 itens e avalia quatro regras de alerta: reservatório em nível baixo, dispositivo sem reportar há 15~min, vaso seco por 2~h e rega sem resposta.
+O servidor é uma máquina virtual com os serviços em contêineres Docker. O Mosquitto \citep{light2017} recebe as mensagens na porta 8883, com TLS, usuário e senha por cliente e uma lista de controle de acesso (ACL) por tópico: o ESP32 só publica nos seus tópicos, o Telegraf só lê e conexões anônimas são recusadas. O Telegraf converte as mensagens em pontos e os grava no InfluxDB \citep{influxdb} com o horário do dispositivo, e não o da chegada. Assim os dados reenviados depois de uma queda ficam no instante correto, e um ponto reenviado sobrescreve o anterior em vez de duplicar. O InfluxDB foi escolhido por ser um banco de séries temporais, que é o formato desses dados. O Grafana \citep{grafana} apresenta um painel com 13 itens e avalia quatro regras de alerta: reservatório em nível baixo, dispositivo sem reportar há 15~min, vaso seco por 2~h e rega sem resposta.
 
 \subsection{Camada de Aplicação}
 
@@ -254,7 +271,7 @@ Os testes foram feitos em quatro níveis, do mais simples de executar ao mais pr
 \item testes unitários da lógica de decisão, executados no computador: 55 casos que cobrem a conversão do sensor, a boia, a máquina de estados, a rega manual com cada motivo de recusa, a autonomia e a validação da configuração;
 \item testes da plataforma sem o dispositivo: regras de acesso do broker e o caminho das mensagens até o banco de dados;
 \item testes de bancada com a placa, os sensores, a boia e as bombas reais, em 7 de dezembro de 2026. Os sensores foram calibrados no ar e na água, e a vazão de cada bomba foi medida com a saída em um copo medidor. A rega foi provocada com o sensor fora do solo e depois em solo seco; a boia foi levantada com o sistema ligado; os pedidos pelo aplicativo foram feitos pela rede de casa e pela rede móvel.
-\item teste de 72 horas, iniciado em 7 de dezembro às 15h08, com o sistema regando os dois vasos sem intervenção e a medição diária do volume do balde.
+\item teste de 72 horas, iniciado em 7 de dezembro às 15h08, com o sistema regando os dois vasos sem intervenção e a medição diária do volume do balde. Os critérios são: nenhuma rega manual necessária, nenhuma bomba ligada com a boia baixa, dados sem lacunas além das quedas registradas e o erro entre o volume estimado e o medido registrado e discutido.
 \end{enumerate}
 
 Cada teste de bancada foi registrado em um arquivo de evidência no repositório, com o \emph{commit} testado, os passos, o resultado obtido e as limitações. Os números da Seção~\ref{sec:resultados} foram obtidos de três fontes: os eventos gravados no InfluxDB, as respostas da interface HTTP da própria placa e o texto da porta serial.
