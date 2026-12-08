@@ -207,7 +207,7 @@ A Figura~\ref{fig:estados} mostra a máquina de estados executada para cada vaso
 \end{center}
 \end{figure}
 
-Nos testes, o pulso foi de 2~s e a espera de estabilização, de 300~s. Os limites foram de 30~\% e 50~\% no vaso~1 e de 45~\% e 65~\% no vaso~2. A lógica de decisão é escrita em funções que não dependem do \emph{hardware}, o que permite testá-la no computador.
+Nos testes, o pulso foi de 2~s no vaso~1 e de 1,5~s no vaso~2, cuja bomba tem o tempo máximo configurado nesse valor, e a espera de estabilização foi de 300~s. Os limites foram de 30~\% e 50~\% no vaso~1 e de 45~\% e 65~\% no vaso~2. A lógica de decisão é escrita em funções que não dependem do \emph{hardware}, o que permite testá-la no computador.
 
 Uma bomba ligada por engano esvazia o reservatório ou encharca um vaso. Por isso o firmware tem proteções independentes entre si, listadas na Tabela~\ref{tab:seguranca} da mais interna para a mais externa.
 
@@ -322,7 +322,7 @@ Rega automática & bomba do vaso seco ligou em pulsos de 2 s e parou após a rec
 Bomba correta por vaso & 17 acionamentos automáticos no vaso 1 e 2 no vaso 2, cada um na bomba do próprio vaso \\
 Boia baixa & evento registrado 4 vezes; nenhum acionamento nos intervalos; rega pelo aplicativo recusada \\
 Persistência & limites, calibração, vazão e volume mantidos após os reinícios e duas trocas de firmware \\
-Rega pelo aplicativo & aceita: resposta positiva e umidade do vaso de 76 \% para 97 \%; recusada com o vaso em ciclo e com a boia baixa \\
+Rega pelo aplicativo & aceita: resposta positiva e umidade do vaso de 76 \% para 97 \%; recusada com o vaso em ciclo, com a boia baixa e com a terra já úmida \\
 Limites pelo aplicativo & valores novos lidos de volta na própria placa \\
 Acesso de fora de casa & aplicativo acessível e rega pedida pela rede móvel; página da placa inacessível, como projetado \\
 Atualização OTA & firmware bom confirmado em 60 s; firmware sem rede desfeito em 5 min \\
@@ -366,7 +366,8 @@ A Figura~\ref{fig:umidade} mostra a umidade dos dois vasos e os acionamentos ao 
 
 \subsection{Percurso completo dos dados e dos comandos}
 
-O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura do sensor no ESP32 apareceu no InfluxDB, no painel do Grafana e no aplicativo, cujas telas de um vaso e de alertas estão na Figura~\ref{fig:app}. No sentido contrário, o pedido de rega feito no celular chegou ao dispositivo, a bomba ligou e a resposta voltou ao aplicativo. Nos pedidos recusados, a porta serial mostrou o motivo correspondente.
+O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura do sensor no ESP32 apareceu no InfluxDB, no painel do Grafana e no aplicativo, cujas telas de um vaso e de alertas estão na Figura~\ref{fig:app}. No sentido contrário, o pedido de rega feito no celular chegou ao dispositivo, a bomba ligou e a resposta voltou ao aplicativo. Nos pedidos recusados, o aplicativo mostra o motivo ao usuário. A Figura~\ref{fig:recusa} traz a recusa por umidade suficiente e a notificação de nível baixo recebida em um celular com o aplicativo instalado na tela inicial.
+
 
 \begin{figure}[hb]
 \begin{center}
@@ -374,6 +375,15 @@ O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura
 \includegraphics[width=4.1cm]{app-alertas.jpg}
 \caption{Aplicativo. À esquerda, a tela de um vaso, com a umidade das últimas 24 h, os dois limites e as regas do dia. À direita, o histórico de alertas do dia de testes, com os avisos de nível baixo e os reinícios do dispositivo.}
 \label{fig:app}
+\end{center}
+\end{figure}
+
+\begin{figure}[hb]
+\begin{center}
+\includegraphics[height=5.4cm]{app-recusa.jpg}\hfill
+\includegraphics[height=5.4cm]{iphone-notificacao.jpg}
+\caption{À esquerda, pedido de rega recusado pelo ESP32 porque a terra já estava úmida. À direita, notificação de reservatório em nível baixo recebida no celular.}
+\label{fig:recusa}
 \end{center}
 \end{figure}
 

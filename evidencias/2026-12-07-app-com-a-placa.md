@@ -86,4 +86,6 @@ Nenhum defeito no app nem no firmware. Os limites de recuperação ficaram com o
 
 ## Capturas
 
-- Nenhuma. Faltam as telas do app com a rega aceita e com o texto de cada recusa.
+- [capturas/2026-12-08-app-recusa-terra-umida.jpg](capturas/2026-12-08-app-recusa-terra-umida.jpg): pedido de rega no vaso 2 recusado com a terra em 89 %, feito em 08/12 no celular.
+- [capturas/2026-12-08-iphone-notificacao-nivel-baixo.jpg](capturas/2026-12-08-iphone-notificacao-nivel-baixo.jpg): notificação de reservatório em nível baixo recebida no iPhone em 08/12, com o app instalado na tela inicial.
+- Faltam as telas da rega aceita e das recusas por boia baixa e por intervalo de 10 minutos.
