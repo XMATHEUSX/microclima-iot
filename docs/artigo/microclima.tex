@@ -387,7 +387,9 @@ O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura
 \subsection{Problemas encontrados}
 \label{sec:problemas}
 
-Os testes mostraram um problema de alimentação, dois defeitos do firmware e um efeito indesejado da reversão automática do OTA.
+Os testes mostraram um problema hidráulico, um problema de alimentação, dois defeitos do firmware e um efeito indesejado da reversão automática do OTA.
+
+O problema hidráulico foi o efeito sifão. Com a mangueira cheia e a saída abaixo do nível da água do reservatório, a água continua a escorrer depois que a bomba desliga, e nenhuma proteção do firmware consegue impedir isso. A solução foi um furo pequeno no ponto mais alto de cada mangueira: quando a bomba para, o ar entra pelo furo e interrompe o fluxo.
 
 O problema de alimentação apareceu com a placa ligada a uma fonte de 5~V no pino VIN. O sistema ficou estável por 1~h~44~min e depois entrou em um laço de reinícios, cerca de 2000 em 45~min, sempre no instante em que o rádio Wi-Fi liga. A porta serial mostrava a atuação do detector de subtensão do ESP32, e o motivo do último reinício informado pelo firmware passou de energia ligada para queda de tensão. Nenhuma bomba ligou durante o laço. Com a placa na porta USB houve mais uma queda, de cerca de 6~min, que só terminou com a troca do cabo. O cabo é a causa mais provável dessa segunda ocorrência. A causa da primeira não foi isolada, porque a tensão não foi medida com instrumento.
 
@@ -430,8 +432,9 @@ Dos seis objetivos, quatro foram verificados na bancada. O protótipo rega somen
 
 Durante o laço de reinícios, as trocas de firmware e a falha de alimentação do dia dos testes, nenhuma bomba ficou ligada além do pulso configurado. Manter a decisão na placa tem um custo: o firmware fica mais complexo, porque precisa guardar a configuração e a fila de mensagens. O principal problema em aberto é a alimentação da placa (Seção~\ref{sec:problemas}).
 
-Os próximos passos são: medir a tensão de alimentação com instrumento e dimensionar a fonte e o capacitor de desacoplamento; repetir a medição de vazão das bombas; instalar o relógio de tempo real; ampliar a montagem para os quatro canais; e substituir a boia por um sensor de nível contínuo.
+Os próximos passos são: medir a tensão de alimentação com instrumento e dimensionar a fonte e o capacitor de desacoplamento; instalar o relógio de tempo real; ampliar a montagem para os quatro canais; e substituir a boia por um sensor de nível contínuo.
 
+\newpage % referências inteiras na segunda coluna da última página
 \begin{thebibliography}{xx}
 
 \bibitem[Atzori et~al.(2010)]{atzori2010}

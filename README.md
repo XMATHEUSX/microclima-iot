@@ -128,6 +128,8 @@ Lista completa, com alternativas de driver e itens opcionais (RTC, sensores de a
 
 Os pinos estão definidos em [`include/config.h`](firmware/esp32-irrigacao/include/config.h). Esquemas, outras opções de driver e a lista de conferência antes de energizar: [hardware/ligacoes.md](hardware/ligacoes.md).
 
+Faça um furo pequeno no ponto mais alto de cada mangueira (furo antissifão). Sem ele, se a saída ficar abaixo do nível da água do reservatório, a água continua escorrendo por efeito sifão depois que a bomba desliga.
+
 Nunca ligue uma bomba direto em um GPIO. Antes de conectar as bombas, confirme a polaridade do seu módulo: o HW-316A aciona com a entrada em 0 V, e o firmware está configurado para isso (`BOMBA_ATIVA_EM_ALTO = false`). Para ULN2003 ou MOSFET canal N, use `true`.
 
 ### 3. Servidor
