@@ -138,7 +138,7 @@ A Tabela~\ref{tab:hardware} lista os componentes usados no protótipo. O firmwar
 \draw[fio] (3.5,0.9) -- (3.95,0.9) |- (b1.east);
 \draw[fio] (3.5,0.1) -- (4.15,0.1) |- (b2.east);
 \end{tikzpicture}
-\caption{Ligações da montagem avaliada. O GPIO 27 chaveia a alimentação do módulo de relés. As bombas têm fonte própria, separada da placa, e cada relé comuta a alimentação de uma bomba.}
+\caption{Ligações da montagem avaliada. O GPIO 27 alimenta apenas o lado lógico do módulo de relés. As bombas têm fonte própria, separada da placa, e cada relé comuta a alimentação de uma bomba.}
 \label{fig:ligacoes}
 \end{center}
 \end{figure}
@@ -161,7 +161,7 @@ Item & Usado \\ \hline
 Microcontrolador & ESP32 DevKit (ESP32-D0WDQ6), 4 MB de \emph{flash} \\
 Umidade do solo & 2 sensores capacitivos, nos GPIO 32 e 33 \\
 Bombas & 2 microbombas submersíveis de 3 a 5 V, do mesmo modelo \\
-Acionamento & módulo de relés HW-316A, ativo em nível baixo (GPIO 25 e 26; alimentação do módulo chaveada pelo GPIO 27) \\
+Acionamento & módulo de relés HW-316A, ativo em nível baixo (GPIO 25 e 26; lado lógico alimentado pelo GPIO 27) \\
 Nível & boia do tipo \emph{reed} no GPIO 13; fio solto é lido como nível baixo \\
 Reservatório & balde com 3000 mL; reserva abaixo da boia configurada em 300 mL \\
 Alimentação & placa: 5 V pela porta USB; bombas: fonte externa própria, comutada pelos relés \\
@@ -171,6 +171,8 @@ Peças impressas & cabeça modular do vaso; caixa da eletrônica \\ \hline
 \end{table}
 
 O sensor de umidade é capacitivo, e não resistivo, porque os eletrodos não ficam expostos ao solo e não sofrem corrosão. Os dois sensores estão em entradas do conversor ADC1 do ESP32, já que as do ADC2 perdem a leitura com o Wi-Fi ligado. A boia existe porque uma bomba submersível se danifica quando funciona a seco; ela informa apenas nível normal ou baixo, sem medir volume.
+
+No módulo de relés, o jumper entre VCC e JD-VCC foi removido. As bobinas recebem 5~V pelo JD-VCC, e o GPIO~27 alimenta somente os optoacopladores das entradas, que consomem menos de 10~mA. Assim as entradas trabalham em 3,3~V, o nível do ESP32, e durante o \emph{boot} o pino está desligado, de modo que nenhum relé fecha antes de o firmware assumir o controle.
 
 O sensor capacitivo entrega uma tensão que diminui quando o solo fica mais úmido. A cada 2~s o firmware toma a mediana de 15 amostras do conversor analógico-digital e a converte em umidade relativa à calibração:
 \begin{equation}
