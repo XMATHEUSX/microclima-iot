@@ -184,20 +184,21 @@ A Figura~\ref{fig:estados} mostra a máquina de estados executada para cada vaso
 \begin{figure}[hb]
 \begin{center}
 \begin{tikzpicture}[font=\scriptsize,
-  est/.style={draw, rounded corners=3pt, minimum height=0.6cm, minimum width=1.9cm, align=center},
+  est/.style={draw, rounded corners=3pt, minimum height=0.6cm, minimum width=1.6cm, align=center},
+  rot/.style={fill=white, inner sep=1.5pt},
   seta/.style={-{Stealth[length=1.8mm]}, semithick}]
 \node[est] (oc) at (0,0) {OCIOSO};
-\node[est] (pe) at (3.1,0) {PENDENTE};
-\node[est] (re) at (6.2,0) {REGANDO};
-\node[est] (es) at (6.2,-2.2) {ESTABILIZANDO};
-\node[est] (fa) at (0,-2.2) {FALHA};
-\draw[seta] (oc) -- node[above, align=center]{abaixo do\\limite seco} (pe);
-\draw[seta] (pe) -- node[above, align=center]{vez da\\bomba} (re);
-\draw[seta] (re) -- node[right, align=left]{fim do\\pulso} (es);
-\draw[seta] (es) -- node[below right=-1pt and -2pt, align=left, pos=0.35]{ainda seco} (pe);
-\draw[seta] (es) -- node[below, align=center]{máximo de pulsos\\sem recuperar} (fa);
+\node[est] (pe) at (2.9,0) {PENDENTE};
+\node[est] (re) at (5.8,0) {REGANDO};
+\node[est] (es) at (5.6,-2.5) {ESTABILIZANDO};
+\node[est] (fa) at (0,-2.5) {FALHA};
+\draw[seta] (oc) -- node[above=1pt]{solo seco} (pe);
+\draw[seta] (pe) -- node[above=1pt]{sua vez} (re);
+\draw[seta] (re.south) -- node[right, align=left]{fim do\\pulso} (re.south |- es.north);
+\draw[seta] (es.north west) -- node[rot, pos=0.3]{ainda seco} (pe.south);
+\draw[seta] (es.west) -- node[rot, pos=0.72]{recuperou} (oc.south east);
+\draw[seta] (es.south west) -- ++(0,-0.35) -| node[rot, pos=0.25]{máximo de pulsos sem recuperar} (fa.south);
 \draw[seta] (fa) -- node[left, align=right]{fim da\\pausa} (oc);
-\draw[seta] (es.north west) to[bend left=8] node[above left=-2pt and 2pt, align=right, pos=0.62]{recuperou} (oc.south east);
 \end{tikzpicture}
 \caption{Máquina de estados da rega de um vaso.}
 \label{fig:estados}
@@ -236,7 +237,7 @@ em que $V_{\mathrm{ref}}$ é o volume informado no abastecimento e $V_{\mathrm{r
 
 \subsection{Camada de Conectividade}
 
-O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311} com TLS para o broker, com usuário e senha próprios. O MQTT foi escolhido porque a conexão parte da placa e porque o QoS~1 confirma a entrega: uma mensagem só sai da fila local depois da confirmação do broker. A telemetria, os eventos e o estado são publicados em JSON, e cada mensagem leva o horário do dispositivo, obtido por NTP. A umidade de cada vaso é publicada a cada 60~s no tópico \cod{microclima/irrigacao/vaso/<n>/umidade}, em mensagens como a seguinte, mostrada com parte dos campos:
+O ESP32 se conecta à rede Wi-Fi da casa e abre uma conexão MQTT \citep{mqtt311} com TLS para o broker, com usuário e senha próprios. O MQTT foi escolhido porque a conexão parte da placa e porque o QoS~1 confirma a entrega: uma mensagem só sai da fila local depois da confirmação do broker. A telemetria, os eventos e o estado são publicados em JSON, e cada mensagem leva o horário do dispositivo, obtido por NTP. A umidade de cada vaso é publicada a cada 60~s no tópico \cod{.../vaso/<n>/umidade}, sob o prefixo \cod{microclima/irrigacao}, em mensagens como a seguinte, mostrada com parte dos campos:
 
 {\footnotesize
 \begin{verbatim}
@@ -348,25 +349,16 @@ A Figura~\ref{fig:umidade} mostra a umidade dos dois vasos e os acionamentos ao 
 
 \subsection{Percurso completo dos dados e dos comandos}
 
-O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura do sensor no ESP32 apareceu no InfluxDB, no painel do Grafana e no aplicativo, cuja tela de um vaso está na Figura~\ref{fig:app}. No sentido contrário, o pedido de rega feito no celular chegou ao dispositivo, a bomba ligou e a resposta voltou ao aplicativo. Nos pedidos recusados, a porta serial mostrou o motivo correspondente.
+O percurso da Figura~\ref{fig:camadas} foi observado de ponta a ponta. A leitura do sensor no ESP32 apareceu no InfluxDB, no painel do Grafana e no aplicativo, cujas telas de um vaso e de alertas estão na Figura~\ref{fig:app}. No sentido contrário, o pedido de rega feito no celular chegou ao dispositivo, a bomba ligou e a resposta voltou ao aplicativo. Nos pedidos recusados, a porta serial mostrou o motivo correspondente.
 
 \begin{figure}[hb]
 \begin{center}
-\includegraphics[width=8.4cm]{app-vaso.jpg}
-\caption{Aplicativo: tela de um vaso, com a umidade das últimas 24 h, os dois limites e as regas do dia.}
+\includegraphics[width=4.1cm]{app-vaso.jpg}\hfill
+\includegraphics[width=4.1cm]{app-alertas.jpg}
+\caption{Aplicativo. À esquerda, a tela de um vaso, com a umidade das últimas 24 h, os dois limites e as regas do dia. À direita, o histórico de alertas do dia de testes, com os avisos de nível baixo e os reinícios do dispositivo.}
 \label{fig:app}
 \end{center}
 \end{figure}
-
-\begin{figure}[hb]
-\begin{center}
-\includegraphics[width=8.4cm]{app-alertas.jpg}
-\caption{Aplicativo: histórico de alertas do dia de testes, com os avisos de nível baixo e os reinícios do dispositivo.}
-\label{fig:alertas}
-\end{center}
-\end{figure}
-
-A Figura~\ref{fig:alertas} mostra os alertas do dia no aplicativo.
 
 \subsection{Problemas encontrados}
 \label{sec:problemas}
