@@ -10,7 +10,7 @@
   "graphTooltip": 1,
   "refresh": "1m",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "time": {
     "from": "now-7d",
     "to": "now"
@@ -33,7 +33,7 @@
   "annotations": {
     "list": [
       {
-        "name": "Acionamentos",
+        "name": "Rega automática",
         "datasource": {
           "type": "influxdb",
           "uid": "influxdb-microclima"
@@ -42,7 +42,33 @@
         "iconColor": "blue",
         "target": {
           "refId": "Anno",
-          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"eventos\" and (r.evento == \"bomba_acionada\" or r.evento == \"rega_manual\" or r.evento == \"boia_baixa\") and r._field == \"msg_id\")\n  |> map(fn: (r) => ({r with _value: r.evento + (if exists r.vaso_id then \" · vaso \" + r.vaso_id else \"\")}))"
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"eventos\" and r.evento == \"bomba_acionada\" and r._field == \"msg_id\")\n  |> map(fn: (r) => ({r with _value: r.evento + (if exists r.vaso_id then \" · vaso \" + r.vaso_id else \"\")}))"
+        }
+      },
+      {
+        "name": "Rega pelo app",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "influxdb-microclima"
+        },
+        "enable": true,
+        "iconColor": "purple",
+        "target": {
+          "refId": "Anno",
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"eventos\" and r.evento == \"rega_manual\" and r._field == \"msg_id\")\n  |> map(fn: (r) => ({r with _value: r.evento + (if exists r.vaso_id then \" · vaso \" + r.vaso_id else \"\")}))"
+        }
+      },
+      {
+        "name": "Boia baixa",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "influxdb-microclima"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "target": {
+          "refId": "Anno",
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"eventos\" and r.evento == \"boia_baixa\" and r._field == \"msg_id\")\n  |> map(fn: (r) => ({r with _value: r.evento + (if exists r.vaso_id then \" · vaso \" + r.vaso_id else \"\")}))"
         }
       }
     ]
